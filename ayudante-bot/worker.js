@@ -828,7 +828,7 @@ async function handleVerificar(request, env, firebaseLogin) {
 //  Diagnóstico: GET /diagnostico[?ia=1][&telegram=1]
 //  Lo usa el botón "Probar sistema". No devuelve secretos, solo si funcionan.
 // ══════════════════════════════════════════════════════════════
-const WORKER_VERSION = '2026-11-25b';
+const WORKER_VERSION = '2026-11-28a';
 const IMG_PRUEBA = 'https://adv.dgp-link.com/diagnostico-comprobante.png';
 
 async function handleDiagnostico(request, env, firebaseLogin) {
@@ -1601,7 +1601,7 @@ Este repositorio trae el kit de diseño de DGP en \`.agents/skills/\` (Codex) y 
 - **SEO básico:** \`<title>\`, meta description, Open Graph con imagen, favicon a partir del logo, \`lang\` correcto, textos alternativos en las imágenes, datos estructurados LocalBusiness si hay dirección o teléfono.
 - Rendimiento: imágenes optimizadas (webp), carga diferida, sin librerías pesadas innecesarias.
 - Nunca pidas ni muestres datos sensibles (SSN, ITIN, documentos de identidad) en formularios.
-- Pie de página: © año, nombre de la empresa y "Diseñado por DGP Global Group" con enlace a https://dgpglobalgroup.com
+${d.marcaBlanca ? '- Pie de página: © año y nombre de la empresa. **Marca blanca:** este sitio es de un aliado; no menciones a DGP Global Group en ninguna parte del sitio ni de la página de entrega.' : '- Pie de página: © año, nombre de la empresa y "Diseñado por DGP Global Group" con enlace a https://dgpglobalgroup.com'}
 - **Deja el CSS listo para la barra de prueba de DGP:** suma \`var(--dgp-trial-h,0px)\` al \`top\` del header fijo, a \`scroll-padding-top\`, al \`padding-top\` del hero, a la barra de progreso de scroll y al enlace "saltar al contenido". El panel pone y quita esa barra (\`assets/dgp-trial.js\`); no la agregues a mano.
 
 ## Cómo trabajar
@@ -1618,9 +1618,9 @@ Cuando el cliente apruebe el sitio (o te digan "ya está listo"), crea \`entrega
   3. Lo que ya queda listo: candado de seguridad (https), adaptado a celular, SEO básico para Google (título, descripción, sitemap), favicon y vista previa al compartir en WhatsApp/redes.
   4. Un **código QR** que lleve al sitio (generado en la página, para imprimir o compartir) y un botón "Copiar enlace".
   5. Próximos pasos recomendados: compartir el enlace en sus redes y en la bio de Instagram, agregarlo a su perfil de Google Business, y pedir reseñas a sus clientes.
-  6. Soporte: "¿Cambios o dudas? Escríbenos" con WhatsApp +1 (239) 823-1738 (https://wa.me/12398231738) y info@dgpglobalgroup.com.
+${d.marcaBlanca ? '  6. Soporte: "¿Cambios o dudas? Escríbenos" sin datos de DGP (deja un espacio para el contacto del aliado).' : `  6. Soporte: "¿Cambios o dudas? Escríbenos" con WhatsApp +1 (239) 823-1738 (https://wa.me/12398231738) y info@dgpglobalgroup.com.
   7. Un botón "Déjanos tu reseña en Google" → https://g.page/r/CbcyuFX7hqvuEAI/review
-  8. Pie: "Diseñado por DGP Global Group" con enlace a https://dgpglobalgroup.com
+  8. Pie: "Diseñado por DGP Global Group" con enlace a https://dgpglobalgroup.com`}
 - Haz commit y push a \`main\`, y responde con el enlace final de \`/entrega\`.
 `;
 }
@@ -1969,6 +1969,13 @@ async function crearSitio(env, token, b, email) {
   }
   const m = String(b.logo || '').match(/^data:image\/(png|jpe?g|webp|svg\+xml|gif);base64,([A-Za-z0-9+/=]+)$/);
   if (m) { if (m[2].length > 4e6) return { error: 'El logo pesa más de 3 MB' }; logo = { ext: m[1] === 'svg+xml' ? 'svg' : m[1] === 'jpeg' ? 'jpg' : m[1], data: m[2] }; d.logo = `assets/logo.${logo.ext}`; }
+  // Marca blanca: si el cliente es un aliado o cliente de un aliado, el sitio no menciona a DGP
+  if (d.cliente) {
+    const nn = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const [als, cls, sus] = await Promise.all(['aliados', 'clientes', 'suscripciones'].map(c => fsList(env, c, token).catch(() => [])));
+    const cli = cls.find(c => nn([c.nombre, c.apellido].filter(Boolean).join(' ')) === nn(d.cliente) || nn(c.nombre) === nn(d.cliente));
+    d.marcaBlanca = als.some(a => nn(a.nombre) === nn(d.cliente)) || !!(cli && cli.aliadoId) || sus.some(x => x.aliadoId && nn(x.cliente) === nn(d.cliente));
+  }
   const R = `/repos/${GH_ORG}/${repo}`;
   try { await gh(env, 'POST', `/user/repos`, { name: repo, description: `Sitio web de ${d.titulo} · DGP Global Group`, private: false, has_wiki: false, has_projects: false, allow_auto_merge: true, delete_branch_on_merge: true, homepage: dominio ? `https://${dominio}` : undefined }); }
   catch (e) { return { error: e.status === 422 ? `Ya existe un repositorio llamado ${repo}` : 'GitHub: ' + e.message }; }
