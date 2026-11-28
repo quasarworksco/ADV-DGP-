@@ -14602,7 +14602,23 @@ async function waApi(accion, datos = {}) {
   const d = await r.json().catch(() => ({})); if (!r.ok || d.error) throw new Error(d.error || 'HTTP ' + r.status); return d;
 }
 const waNum = id => String(id || '').split('@')[0];
-const waNombre = c => c.name || (/@c\.us$/.test(c.id) ? '+' + waNum(c.id) : waNum(c.id));
+// Nombre del chat: el del cliente o aliado en el CRM, si no el guardado en el celular, si no el que puso la persona en su WhatsApp
+const waSoloNum = s => !s || /^\+?[\d\s()-]+$/.test(String(s));
+const waNombre = c => {
+  const q = waQuien(c.id); if (q.nombre) return q.nombre;
+  const real = (_wa.lids || {})[c.id];
+  const n = [(_wa.contactos || {})[c.id], real && (_wa.contactos || {})[real], c.name, (_wa.nombres || {})[c.id], c.lastMessage?._data?.pushName, c.lastMessage?._data?.notifyName].find(x => !waSoloNum(x));
+  if (n) return n;
+  const id = real || c.id;
+  return /@c\.us$/.test(id) ? '+' + waNum(id) : waNum(id);
+};
+// Una vez por sesión: nombres de la agenda del celular y número real de los chats con código interno
+async function waCargarContactos() {
+  if (_wa.contactosAt && Date.now() - _wa.contactosAt < 10 * 60e3) return;
+  _wa.contactosAt = Date.now();
+  try { const d = await waApi('contactos'); _wa.contactos = d.nombres || {}; _wa.lids = d.lids || {}; waPintarLista(); if (_wa.chat) waPintarDerecha(); }
+  catch (e) { _wa.contactosAt = 0; console.warn('WA contactos', e); }
+}
 const waHora = ts => { if (!ts) return ''; const d = new Date(ts * 1000), hoy = new Date(); return d.toDateString() === hoy.toDateString() ? d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }); };
 // El cuadro de WhatsApp ocupa exactamente el alto visible (la barra de escribir siempre se ve)
 function waAjustar() {
@@ -14627,7 +14643,7 @@ async function waRevisar() {
     if (d.instalado === false) { _wa.estado = 'NO'; waPintarDerecha(); document.getElementById('wa-yo').textContent = 'Sin instalar'; return; }
     const antes = _wa.estado; _wa.estado = d.estado; _wa.yo = d.yo;
     document.getElementById('wa-yo').textContent = d.estado === 'WORKING' ? `Conectado${d.yo?.id ? ' · +' + waNum(d.yo.id) : ''}` : { SCAN_QR_CODE: 'Escanea el código QR', STARTING: 'Iniciando…', STOPPED: 'Detenido', FAILED: 'Falló la conexión' }[d.estado] || d.estado;
-    if (d.estado === 'WORKING') { if (antes !== 'WORKING') { waCargarChats(true).then(waVivoChats); waPintarDerecha(); } else waVivoChats(); }
+    if (d.estado === 'WORKING') { waCargarContactos(); if (antes !== 'WORKING') { waCargarChats(true).then(waVivoChats); waPintarDerecha(); } else waVivoChats(); }
     else { if (d.estado === 'STOPPED' || (d.estado === 'FAILED' && _wa.autoIni)) { _wa.autoIni = false; waApi('iniciar').catch(() => {}); } waPintarDerecha(); }
   } catch (e) { document.getElementById('wa-yo').textContent = 'Sin conexión con el servidor'; _wa.estado = 'ERR'; _wa.err = e.message; waPintarDerecha(); }
 }
@@ -14658,7 +14674,7 @@ function waPintarLista() {
   const tabs = document.querySelectorAll('#wa-tabs button');
   if (tabs.length === 3) { tabs[0].innerHTML = 'Chats'; tabs[1].innerHTML = `No leídos${nl ? `<em>${nl}</em>` : ''}`; tabs[2].innerHTML = `Grupos${nlg ? `<em>${nlg}</em>` : ''}`; }
   let L = _wa.tab === 'grupos' ? grupos : _wa.tab === 'nl' ? personas.filter(c => waNoLeidos(c) > 0) : personas;
-  if (q) L = L.filter(c => ptNorm(waNombre(c)).includes(q) || waNum(c.id).includes(q.replace(/\D/g, '') || '¬'));
+  if (q) L = L.filter(c => ptNorm(waNombre(c)).includes(q) || waNum((_wa.lids || {})[c.id] || c.id).includes(q.replace(/\D/g, '') || '¬'));
   const num = raw.replace(/\D/g, '');
   const nuevo = _wa.tab !== 'grupos' && num.length >= 10 && !L.some(c => waNum(c.id) === num) ? `<button class="wa-it" onclick="waAbrirChat('${num}@c.us')"><span class="wa-av" style="background:#00a884"><i class="fa-solid fa-plus"></i></span><span class="wa-tx"><span class="wa-l1"><b>Escribir a +${num}</b></span><span class="wa-l2"><small>Nuevo chat</small></span></span></button>` : '';
   const limpiar = _wa.tab === 'grupos' && grupos.length && !q ? `<button class="wa-limpiar" onclick="waLimpiarGrupos()"><i class="fa-solid fa-broom"></i> Limpiar grupos viejos</button>` : '';
@@ -14701,6 +14717,7 @@ function waAplicarChat(d, enVivo, agregar = enVivo) {
   if (!c) { if (!agregar) return false; c = { id: d.id, name: d.nombre || '', lastMessage: {} }; _wa.chats.unshift(c); }
   c.lastMessage = { ...(c.lastMessage || {}), ...d.ultimo };
   if (!c.name && d.nombre) c.name = d.nombre;
+  if (d.nombre) (_wa.nombres = _wa.nombres || {})[d.id] = d.nombre;
   if (enVivo && !d.ultimo.fromMe && _wa.chat !== d.id) c.unreadCount = (waNoLeidos(c) || 0) + 1;
   if (enVivo && !d.ultimo.fromMe && _wa.chat === d.id && !document.hidden) waApi('visto', { chatId: d.id }).catch(() => {});
   return true;
@@ -14724,7 +14741,8 @@ async function waVivoChats() {
       .subscribe();
     // Se pone al día con lo que la lista de WAHA todavía no mostraba (y si WAHA no trajo chats, la lista sale de aquí)
     const { data } = await sb.from('wa_chats').select('id,nombre,ultimo').order('ts', { ascending: false }).limit(40);
-    let cambio = false; (data || []).forEach(d => { cambio = waAplicarChat(d, false, true) || cambio; }); if (cambio) waOrdenarPintar();
+    _wa.nombres = _wa.nombres || {}; (data || []).forEach(d => { if (d.nombre) _wa.nombres[d.id] = d.nombre; });
+    let cambio = false; (data || []).forEach(d => { cambio = waAplicarChat(d, false, true) || cambio; }); if (cambio || data?.length) waOrdenarPintar();
   } catch (e) { console.warn('WA en vivo', e); _wa.canal = null; }
 }
 async function waVivoMensajes() {   // al abrir un chat, suma lo último guardado por si WAHA aún no lo tenía
@@ -14860,6 +14878,7 @@ function waFichaToggle(btn) {
   try { localStorage.setItem('dgp-wa-ficha', oculta ? '0' : '1'); } catch (e) {}
 }
 function waQuien(chatId) {
+  chatId = (_wa.lids || {})[chatId] || chatId;   // chat con código interno (@lid) → su número real
   const num = /@c\.us$/.test(chatId || '') ? waNum(chatId) : '';
   const igual = t => { const d = String(t || '').replace(/\D/g, ''); return num && d.length >= 7 && (num.endsWith(d.slice(-10)) || d.endsWith(num.slice(-10))); };
   if (!num) return { num: '' };

@@ -2644,6 +2644,16 @@ async function handleWA(request, env) {
       }
       case 'noLeidos': { const nl = env.CACHE ? await env.CACHE.get('waNL', 'json').catch(() => null) || {} : {}; return json(request, { chats: Object.keys(nl).length }); }
       case 'visto': await waLeido(env, chat); await waFetch(env, '/api/sendSeen', { method: 'POST', body: JSON.stringify({ session: S, chatId: chat }) }).catch(() => {}); return json(request, { ok: true });
+      case 'contactos': {   // nombres guardados en el celular y número real de los chats que llegan con código interno (@lid)
+        const [C, L] = await Promise.all([
+          waJSON(env, `/api/contacts/all?session=${S}&limit=2000`).catch(() => []),
+          waJSON(env, `/api/${S}/lids?limit=2000`).catch(() => [])
+        ]);
+        const nombres = {}, lids = {};
+        (Array.isArray(C) ? C : []).forEach(c => { const id = String(c.id || ''), n = String(c.name || c.pushname || c.verifiedName || '').trim(); if (/@(c\.us|lid)$/.test(id) && n && !/^\+?[\d\s()-]+$/.test(n)) nombres[id] = n.slice(0, 80); });
+        (Array.isArray(L) ? L : []).forEach(x => { const lid = String(x.lid || ''), pn = String(x.pn || ''); if (/@lid$/.test(lid) && /^\d+@/.test(pn)) lids[lid] = pn.split('@')[0] + '@c.us'; });
+        return json(request, { nombres, lids });
+      }
       case 'grupos': return json(request, { grupos: await waJSON(env, `/api/${S}/groups?limit=300&offset=0&sortBy=subject&sortOrder=asc&exclude=participants`) });
       case 'borrar': await waFetch(env, `/api/${S}/chats/${waChat(chat)}`, { method: 'DELETE' }); return json(request, { ok: true });
       case 'salirGrupo': {
