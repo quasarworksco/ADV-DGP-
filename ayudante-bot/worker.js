@@ -828,7 +828,7 @@ async function handleVerificar(request, env, firebaseLogin) {
 //  Diagnóstico: GET /diagnostico[?ia=1][&telegram=1]
 //  Lo usa el botón "Probar sistema". No devuelve secretos, solo si funcionan.
 // ══════════════════════════════════════════════════════════════
-const WORKER_VERSION = '2026-11-28a';
+const WORKER_VERSION = '2026-11-29a';
 const IMG_PRUEBA = 'https://adv.dgp-link.com/diagnostico-comprobante.png';
 
 async function handleDiagnostico(request, env, firebaseLogin) {
@@ -6731,6 +6731,15 @@ async function handleProspeccion(request, env) {
         const out = { ultimaCorrida: await env.CACHE.get('pz:cron', 'json'), enviadosPorDia: env3, inicio: await env.CACHE.get('pz:inicio'),
           correosMarcados: (await env.CACHE.list({ prefix: 'pz:mail:' })).keys.length, recuperados: (await env.CACHE.list({ prefix: 'pz:rec:' })).keys.length,
           listos: (await pzPorEstado(env, 'listo', 300, token)).length, enviados: (await pzPorEstado(env, 'enviado', 300, token)).length };
+        // Publicación automática de DGP en Facebook/Instagram
+        { const ap = await fsGet(env, 'config/autopublicar', token).catch(() => null);
+          const cfgR = await rdConfig(env, token).catch(e => ({ error: e.message }));
+          const pubs = (await fsUltimos(env, 'publicaciones', 6, token).catch(() => [])).map(x => ({ fecha: x.fecha || fechaISO(x.createdAt), cuenta: x.cuenta, facebook: x.facebook, instagram: x.instagram, por: x.por }));
+          out.autopublicar = ap ? { activo: !!ap.activo, enCola: (ap.cola || []).length, indice: Number(ap.indice) || 0, ultimaFecha: ap.ultimaFecha || null, hora: ap.hora ?? 10, cadaDias: ap.cadaDias || 2, dias: ap.dias || null, finAvisado: !!ap.finAvisado,
+            ultimos: (ap.historial || []).slice(-5) } : null;
+          out.redesConectadas = cfgR ? (cfgR.error ? { error: cfgR.error } : { pagina: !!(cfgR.pageId || cfgR.page_id), ig: !!(cfgR.igId || cfgR.ig_id) }) : 'sin configuración';
+          out.ultimasPublicaciones = pubs;
+          out.horaNY = horaNY(); out.rdListo = rdListo(env); }
         if (b.forzar) out.prueba = await pzEnvioAutomatico(env, true).catch(e => ({ error: e.message, stack: String(e.stack || '').slice(0, 300) }));
         return json(request, { ok: true, ...out });
       }
