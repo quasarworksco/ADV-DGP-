@@ -15233,7 +15233,7 @@ async function nsCrear() {
       ${d.pagesError ? `<div class="ll-sub" style="color:#dc2626">GitHub Pages no se activó solo (${esc(d.pagesError)}). Actívalo en el repositorio → Settings → Pages → rama main.</div>` : ''}
       ${d.dnsAuto?.ok ? '<div class="ll-sub" style="color:#16a34a"><b>Dominio configurado en GoDaddy ✅</b> · el candado de seguridad tarda hasta 1 hora en activarse.</div>' : d.dnsAuto ? `<div class="ll-sub" style="color:#d97706">No configuré el dominio en GoDaddy: ${esc(d.dnsAuto.motivo || '')}</div>` : ''}
       ${d.dns && d.dns.length ? `<div class="ll-sub"><b>Registros DNS para el dominio</b> (en GoDaddy o Cloudflare):<br>${d.dns.map(x => `${x.tipo} · <b>${esc(x.nombre)}</b> → ${esc(x.valor)}`).join('<br>')}</div>` : ''}
-      <div class="ll-sub">${d.kit?.ok ? `Kit de diseño instalado para Codex y Claude ✅ (${d.kit.archivos} archivos: Impeccable, frontend-design, taste, ui-ux-pro-max y animaciones).` : `<span style="color:#d97706">El kit de diseño no se instaló (${esc(d.kit?.error || '')}): instálalo desde Sitios web.</span>`}</div>
+      <div class="ll-sub">${d.kit?.ok ? `Kit de diseño instalado para Codex y Claude ✅ (${d.kit.archivos} archivos: frontend-design, taste, animaciones, Impeccable y ui-ux-pro-max, con el Estándar de diseño DGP).` : `<span style="color:#d97706">El kit de diseño no se instaló (${esc(d.kit?.error || '')}): instálalo desde Sitios web.</span>`}</div>
       <div class="ll-sub">Ya quedó en Sitios web. Elige el repositorio <b>${esc(d.repo.split('/')[1])}</b> en Claude Code o en Codex y escribe "empecemos": el brief está en AGENTS.md y la memoria del negocio en CONTEXTO-DGP.md.</div></div>`);
     renderWebs(true).catch(() => {});
   } catch (e) { btn.disabled = false; btn.textContent = 'Crear repositorio y sitio'; toast(e.message, 'err'); }
@@ -15618,7 +15618,7 @@ async function wbEstado(id, cerrar, mensaje) {
 async function wbKit(id) {
   const w = (_wb.lista || []).find(x => x._id === id) || {};
   const sug = String(w.repo || '').replace(/^.*\//, '') || String(w.dominio || '').replace(/^www\./, '').split('.')[0];
-  const repo = prompt('Instalar el kit de diseño para Codex y Claude (Impeccable, frontend-design, taste, ui-ux-pro-max y animaciones) en el repositorio de quasarworksco. También agrega AGENTS.md y la memoria del negocio si faltan.\n\nNombre del repositorio', sug);
+  const repo = prompt('Instalar el kit de diseño para Codex y Claude (frontend-design, taste, animaciones, Impeccable y ui-ux-pro-max) en el repositorio de quasarworksco. También actualiza la memoria del negocio con el Estándar de diseño DGP y agrega AGENTS.md si falta.\n\nNombre del repositorio', sug);
   if (!repo) return;
   toast('Instalando el kit de diseño…');
   try { const tok = await currentUser.getIdToken();

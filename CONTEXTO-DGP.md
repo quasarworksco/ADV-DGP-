@@ -65,6 +65,50 @@ El dueño se cansa cuando el asistente le da muchas opciones. Por eso:
 - **No ofrezcas menús de opciones** ("¿A, B o C?") para diseño, estructura, colores, textos o tecnología. Si de verdad hay dos caminos con consecuencias distintas, recomienda uno y explica en una frase por qué.
 - Si una skill (por ejemplo, la entrevista de `init` o `shape` de Impeccable) pide preguntar, saca las respuestas del brief, de este archivo y del sitio. Pregunta como máximo una vez y solo lo imprescindible.
 
+## Estándar de diseño DGP: nivel mínimo para cualquier sitio de cliente
+Este apartado manda sobre cualquier instrucción más vieja del `AGENTS.md` del sitio (por ejemplo "todo en un solo `index.html`" o "animaciones discretas").
+
+**La vara de medir.** Antes de diseñar, abre estos dos sitios hechos por DGP y estudia cómo están construidos. Son el nivel **mínimo** esperado:
+- **All in One Professional Services:** https://www.allinoneadvisor.net (repositorio `quasarworksco/All-in-One-Professional-Solutions`). Diseño editorial con fotografía real a sangre, tipografía grande, líneas finas en vez de tarjetas, una paleta de tres colores y animaciones con GSAP y Lenis.
+- **JP Real Estate:** https://quasarworksco.github.io/jprealstate/ (repositorio `quasarworksco/jprealstate`). Blanco y negro, Inter Tight con una serif de acento, preloader, galería anclada, marquesina y cursor propio.
+
+No copies sus textos ni su marca: toma el **nivel de oficio**. Si al terminar el sitio se ve más sencillo o más genérico que esos dos, no está listo.
+
+**Que no parezca hecho por IA.** Evita lo que delata una plantilla:
+- degradados morados o azules sin motivo, tarjetas con sombra repetidas en fila de tres, íconos dentro de círculos de color como decoración;
+- títulos genéricos ("Soluciones innovadoras", "Tu socio de confianza") y textos de relleno;
+- todo centrado y del mismo tamaño, sin jerarquía; secciones que se ven todas iguales.
+
+En su lugar: una **idea visual clara** sacada del negocio y del logo, tipografía con carácter (tamaños grandes, contraste entre títulos y texto), mucho aire, composición editorial (columnas asimétricas, números de sección, líneas finas) y **textos escritos para ese negocio**, concretos y en el tono del cliente.
+
+**Fotografía real siempre.**
+- Usa las fotos del cliente si las hay. Si no, fotos profesionales gratuitas de Unsplash o Pexels que muestren el rubro y, si se puede, la ciudad del negocio.
+- Descárgalas al repositorio en WebP (con 1–2 tamaños y `srcset`), nunca enlaces a otros sitios.
+- Nada de íconos o ilustraciones como relleno donde iría una foto. Los íconos SVG quedan para cosas pequeñas (contacto, listas).
+
+**Movimiento de calidad.**
+- Se permite y se recomienda **GSAP + ScrollTrigger** y **Lenis** (desplazamiento suave), alojados en el propio sitio (`assets/vendor/`), como en los dos ejemplos.
+- Animaciones con intención: títulos que se revelan, imágenes con parallax suave, contadores, galerías ancladas, botones con respuesta al hover.
+- Rápidas y fluidas; con `prefers-reduced-motion` todo se ve completo y sin movimiento.
+
+**Estructura.**
+- Si el negocio tiene varios servicios, haz un sitio de **varias páginas**: inicio, servicios, nosotros, contacto, y las que hagan falta. Comparten CSS y JS en `assets/`.
+- Una sola página solo para negocios muy pequeños o una landing de campaña.
+- Si el cliente es hispano en EE. UU., deja el sitio en español e inglés con selector ES · EN.
+
+**Orden de las skills de diseño** (en `.agents/skills/` y `.claude/skills/`):
+1. **frontend-design** y **taste-skill:** definen la dirección visual. Escribe en `DESIGN.md`, antes de programar, la idea, la paleta, las fuentes, el tipo de fotografía y el movimiento.
+2. **Animaciones de Emil Kowalski** (`animate`, `choreograph`, `emil-design-eng`, `improve-animations`): para diseñar el movimiento.
+3. **impeccable:** al final, para criticar y pulir (`critique`, `audit`, `polish`). Su `init` sirve para guardar PRODUCT.md, no para elegir el estilo.
+4. **ui-ux-pro-max:** solo como consulta (accesibilidad, contraste, patrones). **No** la uses para elegir el estilo ni la paleta, porque da resultados de plantilla.
+
+**Ronda de crítica y pulido antes de entregar (obligatoria).**
+1. Toma capturas del sitio a 390 px y a 1440 px y ábrelas junto a capturas de los dos sitios de referencia.
+2. Compara uno por uno: tipografía, aire, fotografía, jerarquía, movimiento y detalles (hover, foco, transiciones).
+3. Corrige todo lo que quede por debajo de la referencia, y repite hasta que esté a la altura.
+4. Ejecuta `critique` y `audit` de impeccable y `review-animations`, y corrige lo que salga P0/P1.
+5. Al entregar, di en dos líneas qué decisiones de diseño tomaste.
+
 ## Coherencia visual: una página nueva es parte del mismo sitio
 Cualquier página o sección nueva (`/admin`, `/entrega`, una sección del panel, una landing) debe verse y moverse igual que la página principal. **No inventes un estilo nuevo.**
 1. **Antes de diseñar,** abre la página principal y saca su sistema:

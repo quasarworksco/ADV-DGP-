@@ -828,7 +828,7 @@ async function handleVerificar(request, env, firebaseLogin) {
 //  Diagnóstico: GET /diagnostico[?ia=1][&telegram=1]
 //  Lo usa el botón "Probar sistema". No devuelve secretos, solo si funcionan.
 // ══════════════════════════════════════════════════════════════
-const WORKER_VERSION = '2026-11-29b';
+const WORKER_VERSION = '2026-11-29c';
 const IMG_PRUEBA = 'https://adv.dgp-link.com/diagnostico-comprobante.png';
 
 async function handleDiagnostico(request, env, firebaseLogin) {
@@ -1563,7 +1563,7 @@ Estas instrucciones valen para Codex, Claude o cualquier asistente. Lee también
 
 ## Cómo empezar: decide tú, pregunta lo mínimo
 Cuando te digan "empecemos", **empieza a construir** con los datos de abajo, el logo y el rubro. No le des al dueño menús de opciones.
-- **Estilo visual, estructura, colores, fuentes y textos:** si no están definidos, decídelos tú a partir del logo y del rubro (usa ui-ux-pro-max para elegir). Di en una línea qué elegiste.
+- **Estilo visual, estructura, colores, fuentes y textos:** si no están definidos, decídelos tú a partir del logo, del rubro y del **Estándar de diseño DGP** (en \`CONTEXTO-DGP.md\`), con frontend-design y taste-skill. Di en una línea qué elegiste.
 - **Página de ejemplo:** si hay enlaces, revísalos y toma ideas de estructura, sin copiar diseño ni textos. Si no hay, sigue sin ella.
 - **Idiomas:** si no se indicó, usa el idioma del rubro y del cliente (español por defecto) y deja el sitio listo para agregar inglés.
 - **Lo único que no puedes inventar:** contacto (correo, teléfono, WhatsApp, dirección, horario), redes sociales, y servicios con precios reales. Si falta, pídelo en **un solo mensaje corto**, o termina el sitio con lo que haya (sin datos falsos, ocultando lo que no exista) y al final haz la lista de lo que falta.
@@ -1581,31 +1581,35 @@ ${L('Idiomas', d.idiomas)}
 ${L('Notas', d.notas)}
 ${d.logo ? `- **Logo:** \`${d.logo}\`` : '- **Logo:** _no se subió: usa el nombre como logotipo tipográfico y pídelo en la lista de lo que falta_'}
 
-## Skills de diseño instaladas (úsalas)
-Este repositorio trae el kit de diseño de DGP en \`.agents/skills/\` (Codex) y en \`.claude/skills/\` (Claude Code); es el mismo contenido. Si tu herramienta no muestra una skill, abre su \`SKILL.md\` y sigue sus instrucciones. Úsalo en este orden:
-1. **impeccable** → empieza con su comando \`init\` (\`./.agents/skills/impeccable/scripts/impeccable context\` muestra el contexto) para guardar PRODUCT.md. Las respuestas a su entrevista (para quién es, qué necesita lograr) sácalas de este archivo, de \`CONTEXTO-DGP.md\` y del rubro; no hagas una ronda de preguntas aparte.
-   Para consultar estilos, paletas y fuentes: \`python3 .agents/skills/ui-ux-pro-max/scripts/search.py "<tipo de negocio>"\`.
-2. **ui-ux-pro-max** → busca el estilo, la paleta, las fuentes y los íconos recomendados para este tipo de negocio antes de decidir el diseño.
-3. **frontend-design** y **taste-skill** → dirección visual distintiva, sin plantillas genéricas ni "AI slop".
-4. **animate / improve-animations / choreograph** (Emil Kowalski) → animaciones con propósito, suaves y rápidas.
-5. Antes de entregar: los comandos \`critique\` y \`audit\` de impeccable y **review-animations**; corrige lo que salga P0/P1. Revisa el sitio en el navegador a 390 px y a escritorio.
+## Nivel de calidad: el mínimo es All in One y JP Real Estate
+Antes de diseñar, lee **"Estándar de diseño DGP"** en \`CONTEXTO-DGP.md\` y abre los dos sitios de referencia: https://www.allinoneadvisor.net y https://quasarworksco.github.io/jprealstate/. Este sitio tiene que quedar **al menos a ese nivel**: profesional, estético y sin aspecto de plantilla hecha por IA. Si queda más sencillo, no está listo.
+
+## Skills de diseño instaladas (úsalas en este orden)
+Este repositorio trae el kit de diseño de DGP en \`.agents/skills/\` (Codex) y en \`.claude/skills/\` (Claude Code); es el mismo contenido. Si tu herramienta no muestra una skill, abre su \`SKILL.md\` y sigue sus instrucciones.
+1. **frontend-design** y **taste-skill** → la dirección visual: una idea propia del negocio, tipografía con carácter, fotografía real y composición editorial. Escríbela en \`DESIGN.md\` antes de programar.
+2. **animate / choreograph / emil-design-eng / improve-animations** (Emil Kowalski) → el movimiento: con intención, fluido y rápido.
+3. **impeccable** → al final, para criticar y pulir (\`critique\`, \`audit\`, \`polish\`). Su \`init\` guarda PRODUCT.md (\`./.agents/skills/impeccable/scripts/impeccable context\` muestra el contexto); las respuestas sácalas de este archivo, de \`CONTEXTO-DGP.md\` y del rubro, sin ronda de preguntas aparte.
+4. **ui-ux-pro-max** → solo como consulta de accesibilidad, contraste y patrones (\`python3 .agents/skills/ui-ux-pro-max/scripts/search.py "<tema>"\`). **No** la uses para elegir el estilo ni la paleta.
+5. **Antes de entregar, ronda de crítica y pulido (obligatoria):** capturas a 390 px y 1440 px junto a las de los dos sitios de referencia; corrige lo que quede por debajo y repite. Luego \`critique\` y \`audit\` de impeccable y **review-animations**, y corrige lo P0/P1.
 
 ## Reglas de diseño (obligatorias)
 - **Todo el sitio con un solo sistema visual:** las páginas nuevas (\`/admin\`, \`/entrega\` u otras) reutilizan los colores, fuentes, componentes, animaciones y transiciones de la página principal (ver "Coherencia visual" en \`CONTEXTO-DGP.md\`). Documenta ese sistema en \`DESIGN.md\` en cuanto la página principal esté lista.
 - **Diseño premium basado en el logo:** saca la paleta de colores, el estilo y la personalidad del logo (\`${d.logo || 'assets/logo'}\`). El sitio debe sentirse hecho a la medida de esa marca.
 - **Sin emojis.** Solo **iconos SVG** (inline o de una librería de iconos), consistentes en estilo y grosor.
-- Tipografías de Google Fonts que combinen con la marca; jerarquía clara y mucho aire.
+- **Fotografía real siempre:** las fotos del cliente o, si no hay, fotos profesionales gratuitas (Unsplash o Pexels) del rubro y la ciudad, descargadas al repositorio en WebP. Nada de íconos o ilustraciones de relleno donde iría una foto.
+- **Que no parezca hecho por IA:** nada de degradados sin motivo, filas de tres tarjetas iguales, íconos en círculos de color ni títulos genéricos. Textos escritos para este negocio.
+- Tipografía con carácter (Google Fonts o alojada en el sitio): títulos grandes, contraste claro con el texto, jerarquía y mucho aire.
 - **Mobile first:** perfecto en celular (botones grandes, nada se sale de la pantalla) y en escritorio.
-- Animaciones suaves y discretas (aparecer al hacer scroll, hover); respeta \`prefers-reduced-motion\`.
+- Animaciones de calidad: se recomienda **GSAP + ScrollTrigger** y **Lenis** alojados en \`assets/vendor/\` (títulos que se revelan, parallax suave, contadores, hover con respuesta). Fluidas y rápidas; respeta \`prefers-reduced-motion\`.
 - Botón flotante de **WhatsApp** y llamadas a la acción claras (cotizar, llamar, escribir) si hay contacto.
 - **SEO básico:** \`<title>\`, meta description, Open Graph con imagen, favicon a partir del logo, \`lang\` correcto, textos alternativos en las imágenes, datos estructurados LocalBusiness si hay dirección o teléfono.
-- Rendimiento: imágenes optimizadas (webp), carga diferida, sin librerías pesadas innecesarias.
+- Rendimiento: imágenes optimizadas (WebP con \`srcset\`), carga diferida fuera de la primera pantalla; solo las librerías que se usen.
 - Nunca pidas ni muestres datos sensibles (SSN, ITIN, documentos de identidad) en formularios.
 ${d.marcaBlanca ? '- Pie de página: © año y nombre de la empresa. **Marca blanca:** este sitio es de un aliado; no menciones a DGP Global Group en ninguna parte del sitio ni de la página de entrega.' : '- Pie de página: © año, nombre de la empresa y "Diseñado por DGP Global Group" con enlace a https://dgpglobalgroup.com'}
 - **Deja el CSS listo para la barra de prueba de DGP:** suma \`var(--dgp-trial-h,0px)\` al \`top\` del header fijo, a \`scroll-padding-top\`, al \`padding-top\` del hero, a la barra de progreso de scroll y al enlace "saltar al contenido". El panel pone y quita esa barra (\`assets/dgp-trial.js\`); no la agregues a mano.
 
 ## Cómo trabajar
-- Todo el sitio vive en \`index.html\` (CSS y JS dentro) salvo imágenes en \`assets/\`, a menos que el proyecto pida varias páginas.
+- Si el negocio tiene varios servicios, haz **varias páginas** (inicio, servicios, nosotros, contacto…) que compartan \`assets/estilos.css\` y \`assets/main.js\`. Una sola página solo para negocios muy pequeños o landings de campaña.
 - Cuando termines, haz commit y push a \`main\`: GitHub Pages publica solo.
 
 ## Página de entrega (/entrega) — cuando el sitio esté listo
@@ -1741,7 +1745,7 @@ async function instalarKit(env, repo) {
     }
   }
   const tree = await gh(env, 'POST', `${R}/git/trees`, { base_tree: tree1.sha, tree: extra });
-  const commit = await gh(env, 'POST', `${R}/git/commits`, { message: `Kit de diseño DGP (${kit.version}) para Codex y Claude: Impeccable, frontend-design, taste, ui-ux-pro-max y animaciones`, tree: tree.sha, parents: [ref.object.sha] });
+  const commit = await gh(env, 'POST', `${R}/git/commits`, { message: `Kit de diseño DGP (${kit.version}) para Codex y Claude: frontend-design, taste, animaciones, Impeccable y ui-ux-pro-max, con el Estándar de diseño DGP en CONTEXTO-DGP.md`, tree: tree.sha, parents: [ref.object.sha] });
   await gh(env, 'PATCH', `${R}/git/refs/heads/main`, { sha: commit.sha });
   return { ok: true, archivos: kit.files.length, version: kit.version };
 }
