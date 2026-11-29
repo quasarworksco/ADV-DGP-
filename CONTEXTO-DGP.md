@@ -70,9 +70,9 @@ Este apartado manda sobre cualquier instrucción más vieja del `AGENTS.md` del 
 
 **La vara de medir.** Antes de diseñar, abre estos dos sitios hechos por DGP y estudia cómo están construidos. Son el nivel **mínimo** esperado:
 - **All in One Professional Services:** https://www.allinoneadvisor.net (repositorio `quasarworksco/All-in-One-Professional-Solutions`). Diseño editorial con fotografía real a sangre, tipografía grande, líneas finas en vez de tarjetas, una paleta de tres colores y animaciones con GSAP y Lenis.
-- **JP Real Estate:** https://quasarworksco.github.io/jprealstate/ (repositorio `quasarworksco/jprealstate`). Blanco y negro, Inter Tight con una serif de acento, preloader, galería anclada, marquesina y cursor propio.
+- **JP Real Estate:** repositorio `quasarworksco/jprealstate` (el sitio puede estar apagado: clona el repositorio y abre su `index.html` en el navegador con un servidor local). Blanco y negro, Inter Tight con una serif de acento, preloader, galería anclada, marquesina y cursor propio.
 
-No copies sus textos ni su marca: toma el **nivel de oficio**. Si al terminar el sitio se ve más sencillo o más genérico que esos dos, no está listo.
+Si un enlace no abre, usa siempre el repositorio: ahí está el código completo (`index.html`, `styles.css`, `main.js` y `assets/`). No copies sus textos ni su marca: toma el **nivel de oficio**. Si al terminar el sitio se ve más sencillo o más genérico que esos dos, no está listo.
 
 **Que no parezca hecho por IA.** Evita lo que delata una plantilla:
 - degradados morados o azules sin motivo, tarjetas con sombra repetidas en fila de tres, íconos dentro de círculos de color como decoración;

@@ -828,7 +828,7 @@ async function handleVerificar(request, env, firebaseLogin) {
 //  Diagnóstico: GET /diagnostico[?ia=1][&telegram=1]
 //  Lo usa el botón "Probar sistema". No devuelve secretos, solo si funcionan.
 // ══════════════════════════════════════════════════════════════
-const WORKER_VERSION = '2026-11-29c';
+const WORKER_VERSION = '2026-11-29d';
 const IMG_PRUEBA = 'https://adv.dgp-link.com/diagnostico-comprobante.png';
 
 async function handleDiagnostico(request, env, firebaseLogin) {
@@ -1582,7 +1582,7 @@ ${L('Notas', d.notas)}
 ${d.logo ? `- **Logo:** \`${d.logo}\`` : '- **Logo:** _no se subió: usa el nombre como logotipo tipográfico y pídelo en la lista de lo que falta_'}
 
 ## Nivel de calidad: el mínimo es All in One y JP Real Estate
-Antes de diseñar, lee **"Estándar de diseño DGP"** en \`CONTEXTO-DGP.md\` y abre los dos sitios de referencia: https://www.allinoneadvisor.net y https://quasarworksco.github.io/jprealstate/. Este sitio tiene que quedar **al menos a ese nivel**: profesional, estético y sin aspecto de plantilla hecha por IA. Si queda más sencillo, no está listo.
+Antes de diseñar, lee **"Estándar de diseño DGP"** en \`CONTEXTO-DGP.md\` y estudia los dos sitios de referencia: All in One (https://www.allinoneadvisor.net, repositorio \`quasarworksco/All-in-One-Professional-Solutions\`) y JP Real Estate (repositorio \`quasarworksco/jprealstate\`; si el sitio está apagado, clónalo y ábrelo en local). Este sitio tiene que quedar **al menos a ese nivel**: profesional, estético y sin aspecto de plantilla hecha por IA. Si queda más sencillo, no está listo.
 
 ## Skills de diseño instaladas (úsalas en este orden)
 Este repositorio trae el kit de diseño de DGP en \`.agents/skills/\` (Codex) y en \`.claude/skills/\` (Claude Code); es el mismo contenido. Si tu herramienta no muestra una skill, abre su \`SKILL.md\` y sigue sus instrucciones.
