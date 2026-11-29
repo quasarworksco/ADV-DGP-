@@ -828,7 +828,7 @@ async function handleVerificar(request, env, firebaseLogin) {
 //  Diagnóstico: GET /diagnostico[?ia=1][&telegram=1]
 //  Lo usa el botón "Probar sistema". No devuelve secretos, solo si funcionan.
 // ══════════════════════════════════════════════════════════════
-const WORKER_VERSION = '2026-11-29a';
+const WORKER_VERSION = '2026-11-29b';
 const IMG_PRUEBA = 'https://adv.dgp-link.com/diagnostico-comprobante.png';
 
 async function handleDiagnostico(request, env, firebaseLogin) {
@@ -6707,7 +6707,7 @@ async function handleProspeccion(request, env) {
   const b = await request.json().catch(() => ({}));
   try {
     // 1) La tarea diaria de GitHub
-    if (['config', 'filtrar', 'guardar', 'vistos', 'fin', 'rehacer', 'diag', 'turno'].includes(b.accion)) {
+    if (['config', 'filtrar', 'guardar', 'vistos', 'fin', 'rehacer', 'diag', 'turno', 'plan'].includes(b.accion)) {
       const vo = await pzVerificarOIDC(request, env);
       if (vo !== true) return json(request, { error: 'No autorizado (' + vo + ')' }, 401);
       const token = await firebaseLogin(env);
@@ -6724,6 +6724,22 @@ async function handleProspeccion(request, env) {
         // Turno de envío lanzado desde GitHub cada hora (no depende de los horarios de Cloudflare)
         const r = await pzConAltair(env).catch(e => ({ paso: 'error', error: e.message }));
         return json(request, { ok: true, ...r });
+      }
+      if (b.accion === 'plan') {
+        // Carga un plan nuevo de publicaciones de DGP desde el panel (contenido/carruseles/<archivo>.json) y lo deja diario
+        const nombre = String(b.archivo || '');
+        if (!/^plan-[a-z0-9-]+\.json$/.test(nombre)) return json(request, { error: 'Archivo no válido' }, 400);
+        const res = await fetch(RD_MEDIA + 'carruseles/' + nombre, { cf: { cacheTtl: 0 } });
+        if (!res.ok) return json(request, { error: 'No se pudo leer el plan (HTTP ' + res.status + ')' }, 400);
+        const plan = await res.json();
+        const cola = (plan.cola || []).filter(x => x && x.archivo && [x.url, ...(x.urls || [])].every(u => String(u || '').startsWith(RD_MEDIA)))
+          .map(x => ({ archivo: String(x.archivo), titulo: String(x.titulo || ''), url: x.url, urls: x.urls || [x.url], texto: String(x.texto || '').slice(0, 2200), formato: x.formato || 'carrusel' }));
+        if (!cola.length) return json(request, { error: 'El plan no tiene diseños válidos' }, 400);
+        for (const x of cola) { const r = await fetch(x.urls[0], { method: 'HEAD' }); if (!r.ok) return json(request, { error: 'Falta la imagen ' + x.archivo }, 400); }
+        const datos = { activo: true, cola, indice: 0, finAvisado: false, cadaDias: Number(b.cadaDias) || 1, dias: [], actualizadoPor: 'bot (plan ' + nombre + ')' };
+        await fsUpdate(env, 'config/autopublicar', datos, Object.keys(datos), token);
+        const ap = await fsGet(env, 'config/autopublicar', token);
+        return json(request, { ok: true, cargados: cola.length, hora: ap.hora ?? 10, cadaDias: ap.cadaDias, redes: ap.redes, ultimaFecha: ap.ultimaFecha, primero: cola[0].titulo, horaNY: horaNY() });
       }
       if (b.accion === 'diag') {
         const dias = [0, 1, 2].map(i => new Date(Date.now() - 4 * 3600e3 - i * 864e5).toISOString().slice(0, 10));
