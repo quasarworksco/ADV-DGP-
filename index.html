@@ -2567,6 +2567,8 @@ html.dark .nd-red-v b{color:#34d399}html.dark .nd-red-v b.sub{color:#8fa8ff}
 <style id="modo-noche">
 /* ═══ MODO NOCHE ═══ base (variables y ajustes a mano) */
 @media screen{
+html.dark #modalPortal .edit-sheet.us-modal{background:var(--white);color:var(--black)}
+html.dark #modalPortal .edit-sheet.us-modal .ap-sel{background:var(--off);color:var(--black);border-color:var(--border);color-scheme:dark}
 html.dark{color-scheme:dark;--white:#121b2f;--off:#0b1221;--black:#e6ebf5;--border:#263352;--text-soft:#94a3b8;--text-mid:#cbd5e1;--bg-alt:#18233b;--blue-xlight:rgba(77,120,255,.17);--green-light:rgba(34,197,94,.15);--amber-light:rgba(245,158,11,.15);--muted:#a5b4fc}
 html.dark body{background:#0b1221;color:#e6ebf5}
 /* textos que usaban --white sobre fondos de color */
@@ -5428,7 +5430,7 @@ async function usApi(accion, datos) {
   const r = await fetch(`${RW_WORKER}/usuarios`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` }, body: JSON.stringify({ accion, ...(datos || {}) }) });
   const d = await r.json().catch(() => ({})); if (!r.ok || d.error) throw new Error(d.error || 'HTTP ' + r.status); return d;
 }
-function usModal(titulo, sub, html) { ptModal(titulo, sub, html); document.querySelector('#modalPortal .edit-sheet').style.maxWidth = '620px'; }
+function usModal(titulo, sub, html) { ptModal(titulo, sub, html); const sh = document.querySelector('#modalPortal .edit-sheet'); sh.style.maxWidth = '620px'; sh.classList.add('us-modal'); }
 async function abrirUsuarios() {
   usModal('Usuarios y permisos', 'Crea cuentas para tu equipo y elige qué ve cada una', '<div class="ll-sub">Cargando…</div>');
   try {
@@ -5455,10 +5457,10 @@ async function usLista() {
   const d = await usApi('lista'); _usL = d.usuarios || [];
   const nombreMod = Object.fromEntries(US_GRUPOS.flatMap(g => g[1]));
   const fila = u => `<div style="display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--border)">
-    <div style="flex:1;min-width:0"><b>${esc(u.nombre || u.usuario || u.correo)}</b>${u.admin ? ' <span class="ll-sub" style="color:var(--blue)">· Administrador</span>' : ''}${u.yo ? ' <span class="ll-sub">· Tú</span>' : ''}
+    <div style="flex:1;min-width:0"><b style="color:var(--black)">${esc(u.bot ? 'Cuenta del bot (Altair)' : u.nombre || u.usuario || u.correo)}</b>${u.admin ? ' <span class="ll-sub" style="color:var(--blue)">· Administrador</span>' : ''}${u.yo ? ' <span class="ll-sub">· Tú</span>' : ''}
       <div class="ll-sub">${esc(u.usuario ? 'Usuario: ' + u.usuario : u.correo)}</div>
-      <div class="ll-sub" style="margin-top:4px">${u.admin || !u.permisos ? 'Acceso completo' : u.permisos.length ? u.permisos.map(m => esc(nombreMod[m] || m)).join(' · ') : 'Sin secciones'}</div></div>
-    ${u.admin ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+      <div class="ll-sub" style="margin-top:4px">${u.bot ? 'Acceso completo · la usa el bot para trabajar, no se puede cambiar ni quitar' : u.admin || !u.permisos ? 'Acceso completo' : u.permisos.length ? u.permisos.map(m => esc(nombreMod[m] || m)).join(' · ') : 'Sin secciones'}</div></div>
+    ${u.admin || u.bot ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
       <button class="ll-mini" onclick="usForm('${esc(u.correo)}')">Permisos</button>
       ${u.gestionable ? `<button class="ll-mini" onclick="usClave('${esc(u.correo)}')">Clave</button>` : ''}
       <button class="ll-mini" onclick="usQuitar('${esc(u.correo)}')">Quitar</button></div>`}</div>`;
@@ -12955,6 +12957,7 @@ document.addEventListener('keydown', e => {
 
 function ptModal(title, sub, html) {
   if (typeof altVivoParar === 'function') altVivoParar();
+  document.querySelector('#modalPortal .edit-sheet').classList.remove('us-modal');
   document.querySelector('#modalPortal .edit-sheet').style.maxWidth = '480px';
   document.getElementById('mp-title').textContent = title;
   document.getElementById('mp-sub').textContent = sub || '';

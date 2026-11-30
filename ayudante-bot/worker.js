@@ -832,7 +832,7 @@ async function handleVerificar(request, env, firebaseLogin) {
 //  Diagnóstico: GET /diagnostico[?ia=1][&telegram=1]
 //  Lo usa el botón "Probar sistema". No devuelve secretos, solo si funcionan.
 // ══════════════════════════════════════════════════════════════
-const WORKER_VERSION = '2026-11-30f';
+const WORKER_VERSION = '2026-11-30g';
 const IMG_PRUEBA = 'https://adv.dgp-link.com/diagnostico-comprobante.png';
 
 async function handleDiagnostico(request, env, firebaseLogin) {
@@ -2179,7 +2179,8 @@ async function handleUsuarios(request, env) {
     if (b.accion === 'lista') {
       const L = await fsList(env, 'accesos', token);
       const rts = await Promise.all(L.map(x => env.CACHE.get('us:rt:' + x._id).catch(() => null)));
-      return json(request, { ok: true, modulos: US_MODULOS, usuarios: L.map((x, i) => ({ correo: x._id, usuario: String(x._id).endsWith('@' + US_DOMINIO) ? String(x._id).split('@')[0] : '', nombre: x.nombre || '',
+      const bot = String(env.FB_EMAIL || '').toLowerCase();
+      return json(request, { ok: true, modulos: US_MODULOS, usuarios: L.map((x, i) => ({ correo: x._id, usuario: String(x._id).endsWith('@' + US_DOMINIO) ? String(x._id).split('@')[0] : '', nombre: typeof x.nombre === 'string' ? x.nombre : '', bot: String(x._id).toLowerCase() === bot,
         admin: x.admin === true, permisos: Array.isArray(x.permisos) ? x.permisos : null, creadoAt: x.creadoAt || null, gestionable: !!rts[i], yo: x._id === quien.email })) });
     }
     const correo = usCorreo(b.usuario || b.correo);
@@ -2206,6 +2207,7 @@ async function handleUsuarios(request, env) {
     }
     const destino = await fsGet(env, `accesos/${correo}`, token).catch(() => null);
     if (!destino) return json(request, { error: 'Ese usuario no existe' }, 404);
+    if (correo === String(env.FB_EMAIL || '').toLowerCase()) return json(request, { error: 'La cuenta del bot no se puede cambiar ni quitar: el panel y Altair dejarían de funcionar' }, 400);
     if (b.accion === 'editar') {
       if (destino.admin === true) return json(request, { error: 'El administrador siempre tiene acceso completo' }, 400);
       const datos = { nombre: String(b.nombre ?? destino.nombre ?? '').slice(0, 60), permisos: permisosDe(b.permisos) };
