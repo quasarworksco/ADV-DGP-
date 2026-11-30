@@ -832,7 +832,7 @@ async function handleVerificar(request, env, firebaseLogin) {
 //  Diagnóstico: GET /diagnostico[?ia=1][&telegram=1]
 //  Lo usa el botón "Probar sistema". No devuelve secretos, solo si funcionan.
 // ══════════════════════════════════════════════════════════════
-const WORKER_VERSION = '2026-11-30h';
+const WORKER_VERSION = '2026-11-30i';
 const IMG_PRUEBA = 'https://adv.dgp-link.com/diagnostico-comprobante.png';
 
 async function handleDiagnostico(request, env, firebaseLogin) {
@@ -3054,13 +3054,12 @@ async function waPausarAsistente(env, chat, msgId) {
   st.pausa = true;
   await env.CACHE.put('waBot:' + chat, JSON.stringify(st), { expirationTtl: 14 * 3600 }).catch(() => {});
 }
-/* Grupos de WhatsApp: no se muestran nunca en el panel. Se leen solo por ratos: lunes a sábado de 9:30am a 7:30pm (Miami),
+/* Grupos de WhatsApp: no se muestran nunca en el panel. La lectura queda siempre encendida (cambiarla reinicia WhatsApp) y el bot solo actúa de lunes a sábado 9am–7pm.
    que es cuando el bot puede escribirle a quien pida logos o páginas web; de noche y los domingos se apagan para descansar la memoria.
    Si WhatsApp se reconecta 8 veces o más en 24 h con los grupos encendidos, la lectura de grupos se elimina para siempre y te avisa. */
 async function waGruposToca(env) {
   if (!env.CACHE || (await env.CACHE.get('waGruposOff').catch(() => null))) return false;   // eliminada por memoria
-  const { dia, hora } = waAhoraMiami();
-  if (![1, 2, 3, 4, 5, 6].includes(dia) || hora < 9 || hora >= 19) return false;
+  // Sin horario aquí: cambiar la configuración reinicia WhatsApp (se desconecta un momento). El horario lo respeta el bot al escribir.
   const token = await firebaseLogin(env);
   return !!(await automatizaciones(env, token)).waGrupos;
 }
