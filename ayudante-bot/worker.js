@@ -206,7 +206,7 @@ export default {
     else if (event.cron === '30 * * * *') {
       ctx.waitUntil(conAltair(env, 'publicar', 'Revisando publicaciones programadas…', () => autoPublicar(env), () => null).catch(e => avisoError(env, 'Publicación automática', e)));
       ctx.waitUntil(gdPendientes(env).catch(e => console.warn('Dominios pendientes', e)));
-      if (env.WA_URL && env.WA_KEY) ctx.waitUntil((async () => { globalThis._waGLt = 0; await waGLProcesar(env); await waOptimizar(env); await waVigilarGrupos(env); })().catch(e => console.warn('WA grupos', e)));
+      if (env.WA_URL && env.WA_KEY) ctx.waitUntil((async () => { globalThis._waGLt = 0; await waGLProcesar(env); await waVigilarGrupos(env); await waOptimizar(env); })().catch(e => console.warn('WA grupos', e)));
       if (env.WA_URL && env.WA_KEY) ctx.waitUntil(waSeguimientoFrios(env).catch(e => avisoError(env, 'Seguimiento por WhatsApp', e)));
       ctx.waitUntil((async () => { if (!env.CACHE || await env.CACHE.get('fixSaldosFavor1')) return; await env.CACHE.put('fixSaldosFavor1', '1');
         const t = await firebaseLogin(env); const L = await aplicarSaldosFavor(env, t, null); if (L.length) await tgEnviar(env, ['💵 <b>Saldos a favor aplicados</b> (sobrantes que no se habían abonado)', ...L].join('\n')); })().catch(e => console.warn('fix saldos', e)));
@@ -830,7 +830,7 @@ async function handleVerificar(request, env, firebaseLogin) {
 //  Diagnóstico: GET /diagnostico[?ia=1][&telegram=1]
 //  Lo usa el botón "Probar sistema". No devuelve secretos, solo si funcionan.
 // ══════════════════════════════════════════════════════════════
-const WORKER_VERSION = '2026-11-30a';
+const WORKER_VERSION = '2026-11-30b';
 const IMG_PRUEBA = 'https://adv.dgp-link.com/diagnostico-comprobante.png';
 
 async function handleDiagnostico(request, env, firebaseLogin) {
@@ -2916,31 +2916,36 @@ async function waPausarAsistente(env, chat, msgId) {
   st.pausa = true;
   await env.CACHE.put('waBot:' + chat, JSON.stringify(st), { expirationTtl: 14 * 3600 }).catch(() => {});
 }
-/* Sesión: recibe grupos (para detectar pedidos de logos y páginas web) pero no canales ni estados.
-   Si WhatsApp empieza a reconectarse mucho (memoria de la máquina gratis), se vuelven a ignorar los grupos solos y te avisa. */
+/* Grupos de WhatsApp: no se muestran nunca en el panel. Se leen solo por ratos: lunes a sábado de 9:30am a 7:30pm (Miami),
+   que es cuando el bot puede escribirle a quien pida logos o páginas web; de noche y los domingos se apagan para descansar la memoria.
+   Si WhatsApp se reconecta 8 veces o más en 24 h con los grupos encendidos, la lectura de grupos se elimina para siempre y te avisa. */
+async function waGruposToca(env) {
+  if (!env.CACHE || (await env.CACHE.get('waGruposOff').catch(() => null))) return false;   // eliminada por memoria
+  const { dia, hora } = waAhoraMiami();
+  if (![1, 2, 3, 4, 5, 6].includes(dia) || hora < 9 || hora >= 19) return false;
+  const token = await firebaseLogin(env);
+  return !!(await automatizaciones(env, token)).waGrupos;
+}
 async function waOptimizar(env) {
   if (!env.CACHE) return;
-  const flag = await env.CACHE.get('waOpt:v3').catch(() => null);
-  if (flag) return;
+  const grupos = await waGruposToca(env).catch(() => false);
   const ses = await waJSON(env, `/api/sessions/${WA_SESION}`);
-  const cfg = ses?.config || {};
-  const ign = cfg.ignore || {};
-  if (!ign.groups && ign.status && ign.channels) { await env.CACHE.put('waOpt:v3', 'grupos').catch(() => {}); return; }
-  const nuevo = { ...cfg, ignore: { ...ign, status: true, groups: false, channels: true } };
-  await waJSON(env, `/api/sessions/${WA_SESION}`, { method: 'PUT', body: JSON.stringify({ name: WA_SESION, config: nuevo }) });
-  await env.CACHE.put('waOpt:v3', 'grupos').catch(() => {});
+  if (ses?.status !== 'WORKING') return;
+  const cfg = ses?.config || {}, ign = cfg.ignore || {};
+  if (!!ign.groups === !grupos && ign.status && ign.channels) return;   // ya está como debe
+  if (grupos) await env.CACHE.put('waGruposDesde', String(Date.now()), { expirationTtl: 2 * 86400 }).catch(() => {});
+  await waJSON(env, `/api/sessions/${WA_SESION}`, { method: 'PUT', body: JSON.stringify({ name: WA_SESION, config: { ...cfg, ignore: { ...ign, status: true, channels: true, groups: !grupos } } }) });
 }
 async function waVigilarGrupos(env) {
-  if (!env.CACHE || (await env.CACHE.get('waOpt:v3').catch(() => null)) !== 'grupos') return;
-  const desde = Number(await env.CACHE.get('waOpt:v3t').catch(() => 0)) || 0;
-  if (!desde) { await env.CACHE.put('waOpt:v3t', String(Date.now())).catch(() => {}); return; }
+  if (!env.CACHE || await env.CACHE.get('waGruposOff').catch(() => null)) return;
+  const desde = Number(await env.CACHE.get('waGruposDesde').catch(() => 0)) || 0;
+  if (!desde) return;
   const r = (await env.CACHE.get('waReconex', 'json').catch(() => null) || []).filter(t => t > desde && Date.now() - t < 864e5);
   if (r.length < 8) return;
-  const ses = await waJSON(env, `/api/sessions/${WA_SESION}`).catch(() => null); if (!ses) return;
-  const cfg = ses.config || {};
-  await waJSON(env, `/api/sessions/${WA_SESION}`, { method: 'PUT', body: JSON.stringify({ name: WA_SESION, config: { ...cfg, ignore: { ...(cfg.ignore || {}), status: true, groups: true, channels: true } } }) }).catch(() => {});
-  await env.CACHE.put('waOpt:v3', 'sin-grupos').catch(() => {});
-  await tgEnviar(env, '⚠️ <b>WhatsApp se reconectó muchas veces</b> desde que lee los grupos (la máquina gratis se queda sin memoria). Volví a apagar la lectura de grupos para proteger tu WhatsApp; la detección de pedidos en grupos queda en pausa.').catch(() => {});
+  await env.CACHE.put('waGruposOff', new Date().toISOString()).catch(() => {});
+  const ses = await waJSON(env, `/api/sessions/${WA_SESION}`).catch(() => null);
+  if (ses) { const cfg = ses.config || {}; await waJSON(env, `/api/sessions/${WA_SESION}`, { method: 'PUT', body: JSON.stringify({ name: WA_SESION, config: { ...cfg, ignore: { ...(cfg.ignore || {}), status: true, groups: true, channels: true } } }) }).catch(() => {}); }
+  await tgEnviar(env, '⚠️ <b>WhatsApp se reconectó muchas veces</b> mientras leía los grupos (la máquina gratis se queda sin memoria). Eliminé la lectura de grupos para proteger tu WhatsApp. Ya no se detectarán pedidos en grupos.').catch(() => {});
 }
 
 /* ══ PEDIDOS EN GRUPOS: alguien escribe en un grupo "quién hace logos / páginas web" → el bot espera 2–5 min y le escribe por privado.
