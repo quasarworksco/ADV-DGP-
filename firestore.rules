@@ -24,9 +24,20 @@ service cloud.firestore {
       );
     }
 
-    // ── Lista de acceso del equipo (se edita desde la consola de Firebase) ──
+    // Cuenta con acceso completo: administrador o cuenta sin lista de permisos (las de siempre y la del bot)
+    function accesoCompleto() {
+      return isStaff() && (
+        get(/databases/$(database)/documents/accesos/$(request.auth.token.email)).data.get('admin', false) == true
+        || !('permisos' in get(/databases/$(database)/documents/accesos/$(request.auth.token.email)).data)
+      );
+    }
+
+    // ── Lista de acceso del equipo ──
+    // Cada quien lee su propio acceso; solo las cuentas con acceso completo (y el bot) crean o cambian usuarios.
+    // Un usuario con permisos limitados NO puede darse más permisos.
     match /accesos/{email} {
       allow get: if request.auth != null && request.auth.token.email == email;
+      allow get, list, create, update, delete: if accesoCompleto();
     }
 
     // ── Facturas y recibos ──
@@ -128,8 +139,8 @@ service cloud.firestore {
     }
 
     // ── Todo lo demás (clientes, plantillas, actividadLog, ventas...) ──
-    match /{document=**} {
-      allow read, write: if isStaff();
+    match /{coleccion}/{document=**} {
+      allow read, write: if coleccion != 'accesos' && isStaff();
     }
 
   }

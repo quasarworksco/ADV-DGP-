@@ -230,6 +230,7 @@ export default {
     if (ruta.startsWith('/push')) return handlePush(request, env, ctx);
     if (ruta === '/auditoria') return handleAuditoriaPublica(request, env);
     if (ruta === '/wa') return handleWA(request, env);
+    if (ruta === '/usuarios') return handleUsuarios(request, env);
     if (ruta === '/whatsapp/webhook') return handleWAWebhook(request, env, ctx);
     if (ruta === '/abierto') return handleAbierto(request, env, ctx);
     if (ruta === '/verificar') return handleVerificar(request, env, firebaseLogin);
@@ -831,7 +832,7 @@ async function handleVerificar(request, env, firebaseLogin) {
 //  Diagnóstico: GET /diagnostico[?ia=1][&telegram=1]
 //  Lo usa el botón "Probar sistema". No devuelve secretos, solo si funcionan.
 // ══════════════════════════════════════════════════════════════
-const WORKER_VERSION = '2026-11-30d';
+const WORKER_VERSION = '2026-11-30f';
 const IMG_PRUEBA = 'https://adv.dgp-link.com/diagnostico-comprobante.png';
 
 async function handleDiagnostico(request, env, firebaseLogin) {
@@ -1625,9 +1626,14 @@ Cuando el cliente apruebe el sitio (o te digan "ya está listo"), crea \`entrega
   3. Lo que ya queda listo: candado de seguridad (https), adaptado a celular, SEO básico para Google (título, descripción, sitemap), favicon y vista previa al compartir en WhatsApp/redes.
   4. Un **código QR** que lleve al sitio (generado en la página, para imprimir o compartir) y un botón "Copiar enlace".
   5. Próximos pasos recomendados: compartir el enlace en sus redes y en la bio de Instagram, agregarlo a su perfil de Google Business, y pedir reseñas a sus clientes.
-${d.marcaBlanca ? '  6. Soporte: "¿Cambios o dudas? Escríbenos" sin datos de DGP (deja un espacio para el contacto del aliado).' : `  6. Soporte: "¿Cambios o dudas? Escríbenos" con WhatsApp +1 (239) 823-1738 (https://wa.me/12398231738) y info@dgpglobalgroup.com.
-  7. Un botón "Déjanos tu reseña en Google" → https://g.page/r/CbcyuFX7hqvuEAI/review
-  8. Pie: "Diseñado por DGP Global Group" con enlace a https://dgpglobalgroup.com`}
+  6. **Kit de marca para imprimir y compartir**, hecho con la marca del sitio (logo, colores, fuentes y fotos), cada pieza visible en la página con un botón "Descargar":
+     - **Tarjeta de presentación**, frente y reverso (3.5 × 2 in): logo, nombre del negocio (y de la persona si se conoce), servicio principal, teléfono o WhatsApp, correo, sitio web y el QR del sitio.
+     - **3 flyers distintos** (carta 8.5 × 11 in, vertical): 1) presentación del negocio y sus servicios principales; 2) un servicio destacado con llamada a la acción; 3) contacto con QR, horario y zonas que atiende.
+     - Descarga en PDF listo para imprimir (\`@page\` con el tamaño exacto, márgenes de sangrado y colores fieles) y en PNG para compartir por WhatsApp o redes.
+     - Solo datos y textos reales del sitio: nada de precios, promociones ni datos inventados. Si falta un dato, no lo pongas.
+${d.marcaBlanca ? '  7. Soporte: "¿Cambios o dudas? Escríbenos" sin datos de DGP (deja un espacio para el contacto del aliado).' : `  7. Soporte: "¿Cambios o dudas? Escríbenos" con WhatsApp +1 (239) 823-1738 (https://wa.me/12398231738) y info@dgpglobalgroup.com.
+  8. Un botón "Déjanos tu reseña en Google" → https://g.page/r/CbcyuFX7hqvuEAI/review
+  9. Pie: "Diseñado por DGP Global Group" con enlace a https://dgpglobalgroup.com`}
 - Haz commit y push a \`main\`, y responde con el enlace final de \`/entrega\`.
 `;
 }
@@ -2045,6 +2051,7 @@ async function handleTarea(request, env) {
     if (tarea === 'informe-web') { const a = await automatizaciones(env, v.token); if (!/^[A-Za-z0-9_-]{6,40}$/.test(cuerpo.id || '')) return json(request, { error: 'Web no válida' }, 400); return json(request, { ok: true, ...(await informesWeb(env, v.token, { webId: cuerpo.id, canal: cuerpo.canal || a.informeCanal })) }); }
     if (tarea === 'nuevo-sitio') return json(request, await crearSitio(env, v.token, cuerpo, v.email));
     if (tarea === 'altair-chat') {
+      if (!usPuede(v.acceso, 'altair')) return json(request, { error: 'No tienes permiso para usar Altair' }, 403);
       try { const r = await altairChatPanel(env, v.token, cuerpo.mensajes); return json(request, r.error ? r : { ok: true, ...r }, r.error ? 400 : 200); }
       catch (e) { return json(request, { error: 'Altair no pudo responder: ' + e.message }, 502); }
     }
@@ -2083,13 +2090,15 @@ async function handleTarea(request, env) {
 
 /* Comprueba que la llamada viene de alguien del equipo (sesión de Firebase + correo en /accesos) */
 const _equipoMemo = new Map();
+// ¿Este usuario del equipo puede usar esta sección? (sin lista de permisos = acceso completo, como siempre)
+const usPuede = (acceso, modulo) => !acceso || acceso.admin === true || !Array.isArray(acceso.permisos) || acceso.permisos.includes(modulo);
 async function verificarEquipo(request, env) {
   const idToken = (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!idToken) return { error: 'Falta la sesión', status: 401 };
   const apiKey = env.FB_API_KEY || 'AIzaSyAFI1WRnS5VvFKp8sAuYiIsiT_wXdnNMKc';
   // Se recuerda 10 min quién es el dueño de cada sesión (la pantalla de WhatsApp pregunta seguido)
   const memo = _equipoMemo.get(idToken);
-  if (memo && memo.exp > Date.now()) return { email: memo.email, token: await firebaseLogin(env) };
+  if (memo && memo.exp > Date.now()) return { email: memo.email, acceso: memo.acceso, token: await firebaseLogin(env) };
   const look = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${apiKey}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken })
   }).then(r => r.json()).catch(() => ({}));
@@ -2099,8 +2108,133 @@ async function verificarEquipo(request, env) {
   const acceso = await fsGet(env, `accesos/${email}`, token);
   if (!acceso) return { error: 'Sin acceso', status: 403 };
   if (_equipoMemo.size > 200) _equipoMemo.clear();
-  _equipoMemo.set(idToken, { email, exp: Date.now() + 600000 });
-  return { email, token };
+  _equipoMemo.set(idToken, { email, acceso, exp: Date.now() + 600000 });
+  return { email, acceso, token };
+}
+
+/* ══════════════════════════════════════════════════════════════
+   USUARIOS DEL PANEL: el administrador crea cuentas con usuario y clave y elige qué secciones ve cada una.
+   POST /usuarios {accion}: yo · reclamar · confirmar · lista · crear · editar · clave · quitar
+   · La cuenta se crea en Firebase (correo y clave). Si el usuario no tiene @, se usa usuario@equipo.dgpglobalgroup.com.
+   · accesos/{correo}: { nombre, usuario, permisos:[...], admin }. Sin "permisos" = acceso completo (cuentas de antes).
+   · Para poder cambiar la clave o borrar la cuenta después, se guarda cifrada la sesión de esa cuenta (nunca la clave).
+   · El primer administrador se activa con un código que llega a tu Telegram.
+══════════════════════════════════════════════════════════════ */
+const US_DOMINIO = 'equipo.dgpglobalgroup.com';
+const US_MODULOS = ['dashboard', 'facturacion', 'pagos', 'clientes', 'prospectos', 'suscripciones', 'aliados', 'whatsapp', 'llamadas', 'respuestas', 'portal',
+  'proyectos', 'webs', 'dominios', 'auditoria', 'smm', 'autopilot', 'miweb', 'resenasweb', 'contenido', 'metaads', 'altair'];
+function usCorreo(u) {
+  u = String(u || '').trim().toLowerCase();
+  if (u.includes('@')) return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(u) && u.length <= 100 ? u : '';
+  return /^[a-z0-9][a-z0-9._-]{2,29}$/.test(u) ? `${u}@${US_DOMINIO}` : '';
+}
+async function usIdToken(env, correo) {
+  const rt = await env.CACHE.get('us:rt:' + correo).catch(() => null);
+  if (!rt) return null;
+  const apiKey = env.FB_API_KEY || 'AIzaSyAFI1WRnS5VvFKp8sAuYiIsiT_wXdnNMKc';
+  const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(await rdDescifrar(env, rt))}` }).then(x => x.json()).catch(() => ({}));
+  return r.id_token || null;
+}
+async function usHayAdmin(env, token) {
+  if (await env.CACHE.get('us:hayAdmin').catch(() => null)) return true;
+  const L = await fsList(env, 'accesos', token).catch(() => []);
+  const hay = L.some(x => x.admin === true);
+  if (hay) await env.CACHE.put('us:hayAdmin', '1').catch(() => {});
+  return hay;
+}
+async function handleUsuarios(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(request) });
+  const quien = await verificarEquipo(request, env).catch(e => ({ error: e.message, status: 500 }));
+  if (quien.error) return json(request, { error: quien.error }, quien.status);
+  const b = await request.json().catch(() => ({}));
+  const token = quien.token, apiKey = env.FB_API_KEY || 'AIzaSyAFI1WRnS5VvFKp8sAuYiIsiT_wXdnNMKc';
+  const yo = await fsGet(env, `accesos/${quien.email}`, token).catch(() => null) || {};
+  try {
+    if (b.accion === 'yo') return json(request, { ok: true, admin: yo.admin === true, hayAdmin: await usHayAdmin(env, token), modulos: US_MODULOS });
+    // Primer administrador: código por Telegram (solo si todavía no hay ninguno y la cuenta tiene acceso completo)
+    if (b.accion === 'reclamar') {
+      if (await usHayAdmin(env, token)) return json(request, { error: 'Ya hay un administrador' }, 403);
+      if (Array.isArray(yo.permisos)) return json(request, { error: 'Esta cuenta tiene acceso limitado' }, 403);
+      const codigo = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
+      await env.CACHE.put('us:codigo', JSON.stringify({ codigo, email: quien.email, n: 0 }), { expirationTtl: 600 });
+      await tgEnviar(env, `🔐 <b>Código para ser administrador del panel:</b> <code>${codigo}</code>\nLo pidió ${escHtml(quien.email)}. Vence en 10 minutos. Si no fuiste tú, ignóralo.`);
+      return json(request, { ok: true });
+    }
+    if (b.accion === 'confirmar') {
+      const c = await env.CACHE.get('us:codigo', 'json').catch(() => null);
+      if (!c || c.email !== quien.email) return json(request, { error: 'Pide un código nuevo' }, 400);
+      if (String(b.codigo || '').trim() !== c.codigo) {
+        c.n++; if (c.n >= 5) await env.CACHE.delete('us:codigo'); else await env.CACHE.put('us:codigo', JSON.stringify(c), { expirationTtl: 600 });
+        return json(request, { error: 'Código incorrecto' }, 400);
+      }
+      await env.CACHE.delete('us:codigo');
+      await fsUpdate(env, `accesos/${quien.email}`, { admin: true }, ['admin'], token);
+      await env.CACHE.put('us:hayAdmin', '1');
+      _equipoMemo.clear();
+      return json(request, { ok: true });
+    }
+    if (yo.admin !== true) return json(request, { error: 'Solo el administrador puede manejar usuarios' }, 403);
+    const permisosDe = L => (Array.isArray(L) ? L : []).filter(m => US_MODULOS.includes(m));
+    if (b.accion === 'lista') {
+      const L = await fsList(env, 'accesos', token);
+      const rts = await Promise.all(L.map(x => env.CACHE.get('us:rt:' + x._id).catch(() => null)));
+      return json(request, { ok: true, modulos: US_MODULOS, usuarios: L.map((x, i) => ({ correo: x._id, usuario: String(x._id).endsWith('@' + US_DOMINIO) ? String(x._id).split('@')[0] : '', nombre: x.nombre || '',
+        admin: x.admin === true, permisos: Array.isArray(x.permisos) ? x.permisos : null, creadoAt: x.creadoAt || null, gestionable: !!rts[i], yo: x._id === quien.email })) });
+    }
+    const correo = usCorreo(b.usuario || b.correo);
+    if (!correo) return json(request, { error: 'Usuario no válido: usa letras, números, punto o guion (3 a 30), o un correo' }, 400);
+    if (b.accion === 'crear') {
+      const clave = String(b.clave || '');
+      if (clave.length < 8) return json(request, { error: 'La clave debe tener al menos 8 caracteres' }, 400);
+      if (await fsGet(env, `accesos/${correo}`, token).catch(() => null)) return json(request, { error: 'Ese usuario ya tiene acceso' }, 409);
+      const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: correo, password: clave, returnSecureToken: true }) }).then(x => x.json()).catch(() => ({}));
+      if (!r.idToken) {
+        const m = r.error?.message || '';
+        return json(request, { error: /EMAIL_EXISTS/.test(m) ? 'Ya existe una cuenta con ese usuario o correo. Usa otro, o pídele a esa persona que entre con su clave y luego dale acceso con "Dar acceso a una cuenta existente".' : /WEAK_PASSWORD/.test(m) ? 'La clave es muy débil' : /ADMIN_ONLY|OPERATION_NOT_ALLOWED/.test(m) ? 'Firebase no permite crear cuentas con correo y clave: actívalo en Authentication → Sign-in method' : 'No se pudo crear la cuenta: ' + m }, 400);
+      }
+      await env.CACHE.put('us:rt:' + correo, await rdCifrar(env, r.refreshToken));
+      await fsGuardar(env, `accesos/${correo}`, { nombre: String(b.nombre || '').slice(0, 60), usuario: correo.endsWith('@' + US_DOMINIO) ? correo.split('@')[0] : '', permisos: permisosDe(b.permisos), admin: false, creadoPor: quien.email, creadoAt: new Date().toISOString() }, token);
+      return json(request, { ok: true, correo });
+    }
+    if (b.accion === 'existente') {   // dar acceso limitado a una cuenta que ya existe (por ejemplo, alguien que entra con Google)
+      if (!correo.includes('@') || correo.endsWith('@' + US_DOMINIO)) return json(request, { error: 'Escribe el correo de la cuenta' }, 400);
+      if (await fsGet(env, `accesos/${correo}`, token).catch(() => null)) return json(request, { error: 'Ese correo ya tiene acceso' }, 409);
+      await fsGuardar(env, `accesos/${correo}`, { nombre: String(b.nombre || '').slice(0, 60), usuario: '', permisos: permisosDe(b.permisos), admin: false, creadoPor: quien.email, creadoAt: new Date().toISOString() }, token);
+      return json(request, { ok: true, correo });
+    }
+    const destino = await fsGet(env, `accesos/${correo}`, token).catch(() => null);
+    if (!destino) return json(request, { error: 'Ese usuario no existe' }, 404);
+    if (b.accion === 'editar') {
+      if (destino.admin === true) return json(request, { error: 'El administrador siempre tiene acceso completo' }, 400);
+      const datos = { nombre: String(b.nombre ?? destino.nombre ?? '').slice(0, 60), permisos: permisosDe(b.permisos) };
+      await fsUpdate(env, `accesos/${correo}`, datos, Object.keys(datos), token);
+      _equipoMemo.clear();
+      return json(request, { ok: true });
+    }
+    if (b.accion === 'clave') {
+      const clave = String(b.clave || '');
+      if (clave.length < 8) return json(request, { error: 'La clave debe tener al menos 8 caracteres' }, 400);
+      const idt = await usIdToken(env, correo);
+      if (!idt) return json(request, { error: 'Esta cuenta no se creó desde el panel (o cambió su clave por su cuenta): no puedo cambiarle la clave desde aquí.' }, 400);
+      const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:update?key=${apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ idToken: idt, password: clave, returnSecureToken: true }) }).then(x => x.json()).catch(() => ({}));
+      if (!r.refreshToken) return json(request, { error: 'No se pudo cambiar la clave: ' + (r.error?.message || 'error') }, 400);
+      await env.CACHE.put('us:rt:' + correo, await rdCifrar(env, r.refreshToken));
+      return json(request, { ok: true });
+    }
+    if (b.accion === 'quitar') {
+      if (correo === quien.email || destino.admin === true) return json(request, { error: 'No puedes quitarle el acceso al administrador' }, 400);
+      await fsBorrar(env, `accesos/${correo}`, token);
+      const idt = await usIdToken(env, correo).catch(() => null);
+      if (idt) await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:delete?key=${apiKey}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ idToken: idt }) }).catch(() => {});
+      await env.CACHE.delete('us:rt:' + correo).catch(() => {});
+      _equipoMemo.clear();
+      return json(request, { ok: true });
+    }
+    return json(request, { error: 'Acción no válida' }, 400);
+  } catch (e) { return json(request, { error: e.message || 'Error' }, 500); }
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -2613,6 +2747,7 @@ async function handleWA(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(request) });
   const quien = await verificarEquipo(request, env).catch(e => ({ error: e.message, status: 500 }));
   if (quien.error) return json(request, { error: quien.error }, quien.status);
+  if (!usPuede(quien.acceso, 'whatsapp')) return json(request, { error: 'No tienes permiso para WhatsApp' }, 403);
   if (!env.WA_URL || !env.WA_KEY) return json(request, { instalado: false });
   const b = await request.json().catch(() => ({}));
   const S = WA_SESION, chat = String(b.chatId || '');

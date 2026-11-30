@@ -3726,7 +3726,7 @@ html.mono #doc-sheet .sheet-total-block.factura-style { background:#111 !importa
     <div class="login-hola"><b id="login-hola-t">Bienvenido</b><span id="login-hola-s">Inicia sesión para continuar</span></div>
     <div class="login-field">
       <label>Correo electrónico</label>
-      <input type="email" id="login-email" placeholder="tucorreo@dgpglobalgroup.com" autocomplete="username">
+      <input type="text" id="login-email" placeholder="Correo o usuario" autocomplete="username" autocapitalize="none" spellcheck="false">
     </div>
     <div class="login-field">
       <label>Contraseña</label>
@@ -3813,6 +3813,7 @@ html.mono #doc-sheet .sheet-total-block.factura-style { background:#111 !importa
         <button class="hdr-mi" role="menuitem" onclick="cerrarMenuUsuario();verAtajos()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg><span>Atajos de teclado</span></button>
         <button class="hdr-mi" role="menuitem" onclick="cambiarAuto('chaching', !chachingActivo());toast(chachingActivo() ? 'Sonido al cobrar activado' : 'Sonido al cobrar apagado');cerrarMenuUsuario()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><span>Sonido al cobrar (encender/apagar)</span></button>
         <button class="hdr-mi" role="menuitem" onclick="toggleUiSonidos();cerrarMenuUsuario()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Sonidos de interfaz (encender/apagar)</span></button>
+        <button class="hdr-mi" id="hdr-usuarios" role="menuitem" hidden onclick="cerrarMenuUsuario();abrirUsuarios()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Usuarios y permisos</button>
         <button class="hdr-mi" id="hdr-temporada" role="menuitem" hidden onclick="toggleTemporada()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M2 12h20M5 5l14 14M19 5 5 19"/></svg><span>Detalles navideños</span></button>
         <div class="hdr-menu-sep"></div>
         <button class="hdr-mi danger" role="menuitem" onclick="logoutUser()"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span>Salir</span></button>
@@ -5291,6 +5292,7 @@ auth.onAuthStateChanged(async user => {
 async function verificarAcceso(user) {
   try {
     const doc = await db.collection('accesos').doc(user.email).get();
+    window._acceso = doc.exists ? doc.data() : null;
     return doc.exists;
   } catch(e) {
     return false;
@@ -5319,6 +5321,7 @@ function showApp(user) {
   document.getElementById('app-shell').style.display    = 'block';
   pintarPerfil(user);
   initPage();
+  aplicarPermisos();
   cargarBadgeResenasWeb();
   setTimeout(() => llIniciar().catch(e => console.warn('Llamadas', e)), 2500);
 }
@@ -5328,8 +5331,8 @@ function loginEmail() {
   const pass  = document.getElementById('login-pass').value;
   const errEl = document.getElementById('login-error');
   errEl.style.display = 'none';
-  if (!email || !pass) { showLoginError('Ingresa correo y contraseña.'); return; }
-  auth.signInWithEmailAndPassword(email, pass).catch(err => showLoginError(friendlyAuthError(err)));
+  if (!email || !pass) { showLoginError('Ingresa tu correo o usuario y la contraseña.'); return; }
+  auth.signInWithEmailAndPassword(email.includes('@') ? email : email.toLowerCase() + '@equipo.dgpglobalgroup.com', pass).catch(err => showLoginError(friendlyAuthError(err)));
 }
 
 function loginGoogle() {
@@ -5394,6 +5397,121 @@ function recargarPanel(btn) {
   if (btn && !matchMedia('(prefers-reduced-motion: reduce)').matches) { btn.classList.add('girando'); setTimeout(() => { btn.classList.remove('girando'); btn.classList.add('listo'); }, 520); setTimeout(() => location.reload(), 760); return; }
   location.reload();
 }
+/* ═══════════════════════════════════════════════════════
+   USUARIOS Y PERMISOS: el administrador crea cuentas con usuario y clave y marca qué secciones ve cada una
+═══════════════════════════════════════════════════════ */
+const US_GRUPOS = [
+  ['Resumen', [['dashboard', 'Dashboard']]],
+  ['Negocio', [['facturacion', 'Facturación'], ['pagos', 'Pagos'], ['clientes', 'Clientes'], ['prospectos', 'Prospectos'], ['suscripciones', 'Suscripciones'], ['aliados', 'Aliados']]],
+  ['Comunicación', [['whatsapp', 'WhatsApp'], ['llamadas', 'Llamadas'], ['respuestas', 'Correos'], ['portal', 'Portal de clientes']]],
+  ['Trabajo', [['proyectos', 'Proyectos'], ['webs', 'Sitios web'], ['dominios', 'Dominios'], ['auditoria', 'Auditoría de sitios'], ['smm', 'Panel SMM'], ['autopilot', 'Social Media Autopilot']]],
+  ['Mi marca', [['miweb', 'Mi web'], ['resenasweb', 'Reseñas web'], ['contenido', 'Redes y publicaciones'], ['metaads', 'Meta Ads']]],
+  ['Asistente', [['altair', 'Altair (asistente con IA)']]]
+];
+const usLimitado = () => !!(window._acceso && window._acceso.admin !== true && Array.isArray(window._acceso.permisos));
+function puedeVer(m) { return !usLimitado() || window._acceso.permisos.includes(m) || m === 'encuestas' && window._acceso.permisos.includes('clientes'); }
+function aplicarPermisos() {
+  const mUs = document.getElementById('hdr-usuarios'); if (mUs) mUs.hidden = usLimitado();
+  if (!usLimitado()) return;
+  document.querySelectorAll('.nav-tab').forEach(b => { const m = (b.getAttribute('onclick') || '').match(/switchPage\('([a-z]+)'/); if (m && !puedeVer(m[1])) b.remove(); });
+  document.querySelectorAll('.nav-sec').forEach(sec => { if (!sec.querySelector('.nav-tab')) { document.querySelector(`button.nav-group[data-g="${sec.dataset.g}"]`)?.remove(); sec.remove(); } });
+  document.querySelectorAll('.altair-btn').forEach(b => { if (!puedeVer('altair')) b.remove(); });
+  const activa = document.querySelector('.page.active'), id = activa ? activa.id.replace('page-', '') : '';
+  if (!id || !puedeVer(id)) {
+    const primera = document.querySelector('.nav-tab');
+    if (primera) primera.click();
+    else { document.querySelectorAll('.page').forEach(p => p.classList.remove('active')); toast('Tu cuenta todavía no tiene secciones asignadas. Pídele acceso al administrador.', 'err'); }
+  }
+}
+async function usApi(accion, datos) {
+  const tok = await currentUser.getIdToken();
+  const r = await fetch(`${RW_WORKER}/usuarios`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` }, body: JSON.stringify({ accion, ...(datos || {}) }) });
+  const d = await r.json().catch(() => ({})); if (!r.ok || d.error) throw new Error(d.error || 'HTTP ' + r.status); return d;
+}
+function usModal(titulo, sub, html) { ptModal(titulo, sub, html); document.querySelector('#modalPortal .edit-sheet').style.maxWidth = '620px'; }
+async function abrirUsuarios() {
+  usModal('Usuarios y permisos', 'Crea cuentas para tu equipo y elige qué ve cada una', '<div class="ll-sub">Cargando…</div>');
+  try {
+    const yo = await usApi('yo');
+    if (!yo.admin) {
+      document.getElementById('mp-body').innerHTML = yo.hayAdmin
+        ? '<div class="ll-sub">Solo el administrador del panel puede crear usuarios y cambiar permisos.</div>'
+        : `<div class="ll-sub" style="margin-bottom:12px">Todavía no hay administrador. Para activarte como administrador te enviamos un código a Telegram (al chat de Altair).</div>
+           <button class="ll-btn" style="background:var(--blue)" onclick="usReclamar(this)">Enviarme el código</button>
+           <div id="us-cod" hidden style="margin-top:14px;display:flex;gap:8px"><input id="us-cod-in" class="ap-sel" inputmode="numeric" maxlength="6" placeholder="Código de 6 dígitos" style="flex:1"><button class="ll-btn" style="background:var(--blue)" onclick="usConfirmar(this)">Confirmar</button></div>`;
+      return;
+    }
+    await usLista();
+  } catch (e) { document.getElementById('mp-body').innerHTML = `<div class="ll-sub" style="color:var(--red,#dc2626)">${esc(e.message)}</div>`; }
+}
+async function usReclamar(btn) { btn.disabled = true; try { await usApi('reclamar'); toast('Te enviamos el código a Telegram'); const c = document.getElementById('us-cod'); c.hidden = false; c.style.display = 'flex'; document.getElementById('us-cod-in').focus(); } catch (e) { toast(e.message, 'err'); btn.disabled = false; } }
+async function usConfirmar(btn) {
+  btn.disabled = true;
+  try { await usApi('confirmar', { codigo: document.getElementById('us-cod-in').value }); window._acceso = { ...(window._acceso || {}), admin: true }; toast('Ya eres el administrador del panel'); await usLista(); }
+  catch (e) { toast(e.message, 'err'); btn.disabled = false; }
+}
+let _usL = [];
+async function usLista() {
+  const d = await usApi('lista'); _usL = d.usuarios || [];
+  const nombreMod = Object.fromEntries(US_GRUPOS.flatMap(g => g[1]));
+  const fila = u => `<div style="display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--border)">
+    <div style="flex:1;min-width:0"><b>${esc(u.nombre || u.usuario || u.correo)}</b>${u.admin ? ' <span class="ll-sub" style="color:var(--blue)">· Administrador</span>' : ''}${u.yo ? ' <span class="ll-sub">· Tú</span>' : ''}
+      <div class="ll-sub">${esc(u.usuario ? 'Usuario: ' + u.usuario : u.correo)}</div>
+      <div class="ll-sub" style="margin-top:4px">${u.admin || !u.permisos ? 'Acceso completo' : u.permisos.length ? u.permisos.map(m => esc(nombreMod[m] || m)).join(' · ') : 'Sin secciones'}</div></div>
+    ${u.admin ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+      <button class="ll-mini" onclick="usForm('${esc(u.correo)}')">Permisos</button>
+      ${u.gestionable ? `<button class="ll-mini" onclick="usClave('${esc(u.correo)}')">Clave</button>` : ''}
+      <button class="ll-mini" onclick="usQuitar('${esc(u.correo)}')">Quitar</button></div>`}</div>`;
+  document.getElementById('mp-body').innerHTML = `<div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap"><button class="ll-btn" style="background:var(--blue)" onclick="usForm()">Nuevo usuario</button><button class="ll-mini" onclick="usForm(null, true)">Dar acceso a una cuenta existente</button></div>
+    ${_usL.map(fila).join('')}
+    <div class="ll-sub" style="margin-top:12px">Las cuentas sin permisos marcados (las de antes) tienen acceso completo hasta que les asignes secciones.</div>`;
+}
+function usChecks(sel) {
+  const S = new Set(sel || []);
+  return US_GRUPOS.map(([g, mods]) => `<div style="margin:10px 0 4px;font-weight:700;font-size:12.5px">${esc(g)}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px">${mods.map(([id, n]) => `<label style="display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer"><input type="checkbox" class="us-chk" value="${id}" ${S.has(id) ? 'checked' : ''}>${esc(n)}</label>`).join('')}</div>`).join('');
+}
+function usForm(correo, existente) {
+  const u = correo ? _usL.find(x => x.correo === correo) : null;
+  const campo = (id, lbl, val, extra) => `<label style="display:block;margin-bottom:10px;font-size:12.5px;font-weight:600">${lbl}<input id="${id}" class="ap-sel" style="width:100%;margin-top:4px" value="${esc(val || '')}" ${extra || ''}></label>`;
+  usModal(u ? 'Permisos de ' + (u.nombre || u.usuario || u.correo) : existente ? 'Dar acceso a una cuenta existente' : 'Nuevo usuario', u ? 'Marca las secciones que puede ver' : 'Marca las secciones que podrá ver', `
+    ${campo('us-nom', 'Nombre', u?.nombre, 'maxlength="60" placeholder="Ej: Ana Pérez"')}
+    ${u ? '' : existente ? campo('us-usu', 'Correo de la cuenta (con el que entra, por ejemplo con Google)', '', 'type="email" placeholder="persona@gmail.com"')
+      : campo('us-usu', 'Usuario (o correo)', '', 'autocapitalize="none" placeholder="Ej: ana.perez"') + `<label style="display:block;margin-bottom:10px;font-size:12.5px;font-weight:600">Clave (mínimo 8)<div style="display:flex;gap:6px;margin-top:4px"><input id="us-cla" class="ap-sel" style="flex:1" autocomplete="new-password"><button class="ll-mini" type="button" onclick="document.getElementById('us-cla').value=usClaveNueva()">Generar</button></div></label>`}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><b style="font-size:13px">Permisos</b><span><button class="ll-mini" type="button" onclick="document.querySelectorAll('.us-chk').forEach(c=>c.checked=true)">Todo</button> <button class="ll-mini" type="button" onclick="document.querySelectorAll('.us-chk').forEach(c=>c.checked=false)">Nada</button></span></div>
+    ${usChecks(u ? (u.permisos || US_GRUPOS.flatMap(g => g[1].map(x => x[0]))) : [])}
+    <div style="display:flex;gap:8px;margin-top:16px"><button class="ll-btn" style="background:var(--blue)" onclick="usGuardar(this, ${u ? `'${esc(u.correo)}'` : 'null'}, ${existente ? 'true' : 'false'})">${u ? 'Guardar permisos' : 'Crear acceso'}</button><button class="ll-mini" onclick="abrirUsuarios()">Volver</button></div>`);
+}
+function usClaveNueva() { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from(crypto.getRandomValues(new Uint32Array(12)), n => a[n % a.length]).join(''); }
+async function usGuardar(btn, correo, existente) {
+  const permisos = [...document.querySelectorAll('.us-chk:checked')].map(c => c.value), nombre = document.getElementById('us-nom').value.trim();
+  btn.disabled = true;
+  try {
+    if (correo) { await usApi('editar', { correo, nombre, permisos }); toast('Permisos guardados. Se aplican la próxima vez que esa persona abra el panel.'); }
+    else {
+      const usuario = document.getElementById('us-usu').value.trim();
+      if (existente) { await usApi('existente', { correo: usuario, nombre, permisos }); toast('Acceso dado'); }
+      else {
+        const clave = document.getElementById('us-cla').value;
+        const r = await usApi('crear', { usuario, clave, nombre, permisos });
+        usModal('Usuario creado', 'Comparte estos datos con la persona por un medio seguro', `<div style="font-size:14px;line-height:1.8">Entra en <b>adv.dgp-link.com</b><br>Usuario: <b>${esc(usuario.includes('@') ? r.correo : usuario.toLowerCase())}</b><br>Clave: <b>${esc(clave)}</b></div>
+          <div class="ll-sub" style="margin:10px 0 14px">Guarda la clave ahora: después no se puede volver a ver, solo cambiar.</div><button class="ll-btn" style="background:var(--blue)" onclick="abrirUsuarios()">Listo</button>`);
+        return;
+      }
+    }
+    await abrirUsuarios();
+  } catch (e) { toast(e.message, 'err'); btn.disabled = false; }
+}
+function usClave(correo) {
+  usModal('Cambiar clave', 'La persona entrará con la clave nueva', `<div style="display:flex;gap:6px"><input id="us-cla" class="ap-sel" style="flex:1" autocomplete="new-password" placeholder="Clave nueva (mínimo 8)"><button class="ll-mini" onclick="document.getElementById('us-cla').value=usClaveNueva()">Generar</button></div>
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="ll-btn" style="background:var(--blue)" onclick="usClaveOk(this,'${esc(correo)}')">Cambiar clave</button><button class="ll-mini" onclick="abrirUsuarios()">Volver</button></div>`);
+}
+async function usClaveOk(btn, correo) { btn.disabled = true; try { const c = document.getElementById('us-cla').value; await usApi('clave', { correo, clave: c }); toast('Clave cambiada'); await abrirUsuarios(); } catch (e) { toast(e.message, 'err'); btn.disabled = false; } }
+async function usQuitar(correo) {
+  if (!confirm('¿Quitarle el acceso al panel a ' + correo + '? Si la cuenta se creó aquí, también se borra.')) return;
+  try { await usApi('quitar', { correo }); toast('Acceso quitado'); await abrirUsuarios(); } catch (e) { toast(e.message, 'err'); }
+}
+
 function irAPagina(p) {
   const btn = [...document.querySelectorAll('.nav-tab')].find(b => (b.getAttribute('onclick') || '').includes(`'${p}'`))
     || [...document.querySelectorAll('.nav-tab')].find(b => (b.getAttribute('onclick') || '').includes("'dashboard'"));
@@ -5516,6 +5634,7 @@ function populateServiceSelects() {
    NAVIGATION
 ═══════════════════════════════════════════════════════ */
 function switchPage(page, btn) {
+  if (!puedeVer(page)) { toast('No tienes permiso para esta sección', 'err'); return; }
   // Dirección del movimiento: hacia abajo o arriba en el menú (o a los lados al deslizar en el celular)
   const tabs = [...document.querySelectorAll('.nav-tab')], iPrev = tabs.findIndex(b => b.classList.contains('active')), iNew = tabs.indexOf(btn);
   const pg = document.getElementById('page-' + page);
@@ -14446,6 +14565,7 @@ function celebrarPago(doc, prev) {
 /* Panel de Altair: interruptores (config/automatizaciones) */
 let _auto = { waProspectos: false, cobrador: true, vendedor: true, briefing: true, correoPago: true, smmAvisos: true, susCorreo: true, bienvenida: true, resenaAuto: true };
 function abrirAltair() {
+  if (!puedeVer('altair')) return toast('No tienes permiso para usar Altair', 'err');
   const fila = (k, t, d) => `<label class="alt-row"><span><b>${t}</b><small>${d}</small></span>
     <input type="checkbox" class="alt-sw" ${k === 'chaching' ? (chachingActivo() ? 'checked' : '') : (_auto[k] !== false ? 'checked' : '')} onchange="cambiarAuto('${k}', this.checked)"></label>`;
   ptModal('Altair', 'Actividad, conversación y ajustes', `

@@ -141,7 +141,7 @@ Cualquier página o sección nueva (`/admin`, `/entrega`, una sección del panel
 ## Reglas para los sitios de clientes
 - Diseño premium basado en el logo del cliente, **sin emojis** (solo íconos SVG), mobile first, SEO básico, botón de WhatsApp.
 - Pie de página: "Diseñado por DGP Global Group" con enlace a https://dgpglobalgroup.com
-- Al terminar se crea la página `/entrega` para mostrarle al cliente lo que se le entregó.
+- Al terminar se crea la página `/entrega` (con `noindex`, fuera del menú y del sitemap) para entregarle al cliente su web: resumen de todo lo que se hizo, QR del sitio y un **kit de marca descargable**: tarjeta de presentación (frente y reverso) y **3 flyers** con la marca del cliente, en PDF para imprimir y PNG para compartir. Solo datos reales del sitio. El detalle está en el `AGENTS.md` de cada sitio; si un sitio viejo no lo trae, sigue esta regla igual.
 - **CSS listo para la barra de prueba de DGP:** suma `var(--dgp-trial-h,0px)` a todo lo que esté fijo arriba o dependa de esa altura: `top` del header fijo, `scroll-padding-top`, `padding-top` del hero, la barra de progreso de scroll y el enlace "saltar al contenido". Con el valor por defecto 0px no cambia nada. La barra la pone y la quita el panel; no la agregues a mano.
 - El detalle de cada sitio está en su `AGENTS.md`.
 
