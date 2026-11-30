@@ -3055,7 +3055,6 @@ async function waPausarAsistente(env, chat, msgId) {
   await env.CACHE.put('waBot:' + chat, JSON.stringify(st), { expirationTtl: 14 * 3600 }).catch(() => {});
 }
 /* Grupos de WhatsApp: no se muestran nunca en el panel. La lectura queda siempre encendida (cambiarla reinicia WhatsApp) y el bot solo actúa de lunes a sábado 9am–7pm.
-   que es cuando el bot puede escribirle a quien pida logos o páginas web; de noche y los domingos se apagan para descansar la memoria.
    Si WhatsApp se reconecta 8 veces o más en 24 h con los grupos encendidos, la lectura de grupos se elimina para siempre y te avisa. */
 async function waGruposToca(env) {
   if (!env.CACHE || (await env.CACHE.get('waGruposOff').catch(() => null))) return false;   // eliminada por memoria
