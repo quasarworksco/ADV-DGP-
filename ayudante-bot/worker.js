@@ -830,7 +830,7 @@ async function handleVerificar(request, env, firebaseLogin) {
 //  Diagnóstico: GET /diagnostico[?ia=1][&telegram=1]
 //  Lo usa el botón "Probar sistema". No devuelve secretos, solo si funcionan.
 // ══════════════════════════════════════════════════════════════
-const WORKER_VERSION = '2026-11-30b';
+const WORKER_VERSION = '2026-11-30c';
 const IMG_PRUEBA = 'https://adv.dgp-link.com/diagnostico-comprobante.png';
 
 async function handleDiagnostico(request, env, firebaseLogin) {
@@ -6965,6 +6965,20 @@ async function handleProspeccion(request, env) {
           out.redesConectadas = cfgR ? (cfgR.error ? { error: cfgR.error } : { pagina: !!(cfgR.pageId || cfgR.page_id), ig: !!(cfgR.igId || cfgR.ig_id) }) : 'sin configuración';
           out.ultimasPublicaciones = pubs;
           out.horaNY = horaNY(); out.rdListo = rdListo(env); }
+        // Embudo de prospección: quién abrió el ejemplo y qué pasó después
+        { const base = `projects/${env.FIREBASE_PROJECT || PROJECT_DEFAULT}/databases/(default)/documents`;
+          const q = await fetch(`https://firestore.googleapis.com/v1/${base}:runQuery`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'prospeccion' }], where: { fieldFilter: { field: { fieldPath: 'clics' }, op: 'GREATER_THAN', value: { integerValue: '0' } } }, limit: 300 } }) }).then(r => r.json()).catch(() => []);
+          const L = (Array.isArray(q) ? q : []).filter(r => r.document).map(x => fromFields(x.document.fields || {}));
+          const est = {}; for (const e of ['listo', 'enviado', 'respondio', 'cliente', 'baja', 'rebotado', 'descartado']) est[e] = (await pzPorEstado(env, e, 1000, token).catch(() => [])).length;
+          out.embudo = { porEstado: est, abrieronEjemplo: L.length, conTelefono: L.filter(x => x.telefono).length, respondieron: L.filter(x => x.estado === 'respondio').length,
+            seguimientoEnviado: L.filter(x => x.seguimientoEn || x.seguimiento).length,
+            porCategoria: L.reduce((m, x) => { m[x.categoria || '?'] = (m[x.categoria || '?'] || 0) + 1; return m; }, {}),
+            porSegmento: L.reduce((m, x) => { m[x.segmento || 'cliente'] = (m[x.segmento || 'cliente'] || 0) + 1; return m; }, {}),
+            porIdioma: L.reduce((m, x) => { const i = (x.correo?.idioma || x.idioma || '?'); m[i] = (m[i] || 0) + 1; return m; }, {}),
+            porWebTipo: L.reduce((m, x) => { m[x.webTipo || (x.web ? 'web' : 'sinweb')] = (m[x.webTipo || (x.web ? 'web' : 'sinweb')] || 0) + 1; return m; }, {}),
+            clicsTotales: L.reduce((a, x) => a + (Number(x.clics) || 0), 0), variosClics: L.filter(x => Number(x.clics) > 1).length,
+            ultimos: L.sort((a, b) => String(b.ultimoClic).localeCompare(String(a.ultimoClic))).slice(0, 12).map(x => ({ cat: x.categoria, ciudad: x.ciudad, est: x.estadoUS, estado: x.estado, clics: x.clics, tel: !!x.telefono, enviado: String(x.enviadoEn || '').slice(0, 10), clic: String(x.ultimoClic || '').slice(0, 16), fuente: x.fuente })) }; }
         if (b.forzar) out.prueba = await pzEnvioAutomatico(env, true).catch(e => ({ error: e.message, stack: String(e.stack || '').slice(0, 300) }));
         return json(request, { ok: true, ...out });
       }
