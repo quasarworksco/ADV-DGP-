@@ -832,7 +832,7 @@ async function handleVerificar(request, env, firebaseLogin) {
 //  Diagnóstico: GET /diagnostico[?ia=1][&telegram=1]
 //  Lo usa el botón "Probar sistema". No devuelve secretos, solo si funcionan.
 // ══════════════════════════════════════════════════════════════
-const WORKER_VERSION = '2026-11-30g';
+const WORKER_VERSION = '2026-11-30h';
 const IMG_PRUEBA = 'https://adv.dgp-link.com/diagnostico-comprobante.png';
 
 async function handleDiagnostico(request, env, firebaseLogin) {
@@ -5081,7 +5081,7 @@ const PUSH_EVENTOS = [
   [/Nueva solicitud de proyecto/i, '🆕 Nueva solicitud de proyecto', 'portal'],
   [/NUEVA CONVERSACIÓN en el portal|Nuevo mensaje en el portal/i, '💬 Te escribió por el portal', 'portal'],
   [/Llamada perdida/i, '📞 Llamada perdida', 'llamadas'],
-  [/Mensaje de voz/i, '📩 Te dejaron un mensaje de voz', 'llamadas'],
+  [/^📩 <b>Mensaje de voz/, '📩 Te dejaron un mensaje de voz', 'llamadas'],
   [/^💬\s*<b>SMS de|^💬 SMS de/i, '💬 Nuevo SMS', 'llamadas']
 ];
 async function pushDesdeTelegram(env, texto) {
@@ -7166,6 +7166,14 @@ async function handleProspeccion(request, env) {
             clicsTotales: L.reduce((a, x) => a + (Number(x.clics) || 0), 0), variosClics: L.filter(x => Number(x.clics) > 1).length,
             humanos: L.filter(x => Number(x.clicsHumanos) > 0).length, robots: L.filter(x => Array.isArray(x.clicsLog) && !Number(x.clicsHumanos)).length, sinVerificar: L.filter(x => !Array.isArray(x.clicsLog)).length,
             ultimos: L.sort((a, b) => String(b.ultimoClic).localeCompare(String(a.ultimoClic))).slice(0, 12).map(x => ({ cat: x.categoria, humanos: x.clicsHumanos || 0, org: (x.clicsLog || []).slice(-1)[0]?.org || '', ciudad: x.ciudad, est: x.estadoUS, estado: x.estado, clics: x.clics, tel: !!x.telefono, enviado: String(x.enviadoEn || '').slice(0, 10), clic: String(x.ultimoClic || '').slice(0, 16), fuente: x.fuente })) }; }
+        // WhatsApp y últimas llamadas (sin números completos)
+        { const cfgW = await fsGet(env, 'config/whatsapp', token).catch(() => null) || {};
+          const ses = await waJSON(env, `/api/sessions/${WA_SESION}`).catch(e => ({ error: e.message }));
+          const rec = (await env.CACHE.get('waReconex', 'json').catch(() => null) || []);
+          out.whatsapp = { estadoGuardado: cfgW.estado, fechaEstado: cfgW.fecha, sesion: ses.error ? { error: ses.error } : { status: ses.status, ignoraGrupos: ses.config?.ignore?.groups },
+            reconexiones24h: rec.filter(t => Date.now() - t < 864e5).map(t => new Date(t).toISOString().slice(5, 16)), gruposOff: await env.CACHE.get('waGruposOff').catch(() => null), gruposDesde: await env.CACHE.get('waGruposDesde').catch(() => null) };
+          const ll = await fsUltimos(env, 'llamadas', 6, token).catch(() => []);
+          out.llamadas = ll.map(x => ({ id: String(x._id || '').slice(-6), fecha: x.fecha || fechaISO(x.createdAt) || x.inicio, estado: x.estado, buzon: x.buzon || false, dir: x.direccion, num: String(x.numero || '').slice(-4), grab: !!x.grabacionSid, campos: Object.keys(x).slice(0, 25).join(',') })); }
         if (b.forzar) out.prueba = await pzEnvioAutomatico(env, true).catch(e => ({ error: e.message, stack: String(e.stack || '').slice(0, 300) }));
         return json(request, { ok: true, ...out });
       }
