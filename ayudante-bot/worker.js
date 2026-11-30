@@ -206,6 +206,8 @@ export default {
     else if (event.cron === '30 * * * *') {
       ctx.waitUntil(conAltair(env, 'publicar', 'Revisando publicaciones programadas…', () => autoPublicar(env), () => null).catch(e => avisoError(env, 'Publicación automática', e)));
       ctx.waitUntil(gdPendientes(env).catch(e => console.warn('Dominios pendientes', e)));
+      if (env.WA_URL && env.WA_KEY) ctx.waitUntil((async () => { globalThis._waGLt = 0; await waGLProcesar(env); await waOptimizar(env); await waVigilarGrupos(env); })().catch(e => console.warn('WA grupos', e)));
+      if (env.WA_URL && env.WA_KEY) ctx.waitUntil(waSeguimientoFrios(env).catch(e => avisoError(env, 'Seguimiento por WhatsApp', e)));
       ctx.waitUntil((async () => { if (!env.CACHE || await env.CACHE.get('fixSaldosFavor1')) return; await env.CACHE.put('fixSaldosFavor1', '1');
         const t = await firebaseLogin(env); const L = await aplicarSaldosFavor(env, t, null); if (L.length) await tgEnviar(env, ['💵 <b>Saldos a favor aplicados</b> (sobrantes que no se habían abonado)', ...L].join('\n')); })().catch(e => console.warn('fix saldos', e)));
       if (new Date().getUTCHours() % 3 === 0) ctx.waitUntil(conAltair(env, 'seguidores', 'Revisando pedidos de seguidores…', () => revisarPedidosSmm(env), () => 'Revisé los pedidos de seguidores').catch(e => avisoError(env, 'Pedidos de seguidores', e)));
@@ -828,7 +830,7 @@ async function handleVerificar(request, env, firebaseLogin) {
 //  Diagnóstico: GET /diagnostico[?ia=1][&telegram=1]
 //  Lo usa el botón "Probar sistema". No devuelve secretos, solo si funcionan.
 // ══════════════════════════════════════════════════════════════
-const WORKER_VERSION = '2026-11-29d';
+const WORKER_VERSION = '2026-11-30a';
 const IMG_PRUEBA = 'https://adv.dgp-link.com/diagnostico-comprobante.png';
 
 async function handleDiagnostico(request, env, firebaseLogin) {
@@ -2914,16 +2916,212 @@ async function waPausarAsistente(env, chat, msgId) {
   st.pausa = true;
   await env.CACHE.put('waBot:' + chat, JSON.stringify(st), { expirationTtl: 14 * 3600 }).catch(() => {});
 }
-/* Sesión liviana: WhatsApp no carga grupos, canales ni estados (evita reinicios y resincronizaciones por memoria). Se aplica una sola vez. */
+/* Sesión: recibe grupos (para detectar pedidos de logos y páginas web) pero no canales ni estados.
+   Si WhatsApp empieza a reconectarse mucho (memoria de la máquina gratis), se vuelven a ignorar los grupos solos y te avisa. */
 async function waOptimizar(env) {
-  if (!env.CACHE || await env.CACHE.get('waOpt:v2').catch(() => null)) return;
+  if (!env.CACHE) return;
+  const flag = await env.CACHE.get('waOpt:v3').catch(() => null);
+  if (flag) return;
   const ses = await waJSON(env, `/api/sessions/${WA_SESION}`);
   const cfg = ses?.config || {};
   const ign = cfg.ignore || {};
-  if (ign.groups && ign.status && ign.channels) { await env.CACHE.put('waOpt:v2', '1').catch(() => {}); return; }
-  const nuevo = { ...cfg, ignore: { ...ign, status: true, groups: true, channels: true } };
+  if (!ign.groups && ign.status && ign.channels) { await env.CACHE.put('waOpt:v3', 'grupos').catch(() => {}); return; }
+  const nuevo = { ...cfg, ignore: { ...ign, status: true, groups: false, channels: true } };
   await waJSON(env, `/api/sessions/${WA_SESION}`, { method: 'PUT', body: JSON.stringify({ name: WA_SESION, config: nuevo }) });
-  await env.CACHE.put('waOpt:v2', '1').catch(() => {});
+  await env.CACHE.put('waOpt:v3', 'grupos').catch(() => {});
+}
+async function waVigilarGrupos(env) {
+  if (!env.CACHE || (await env.CACHE.get('waOpt:v3').catch(() => null)) !== 'grupos') return;
+  const desde = Number(await env.CACHE.get('waOpt:v3t').catch(() => 0)) || 0;
+  if (!desde) { await env.CACHE.put('waOpt:v3t', String(Date.now())).catch(() => {}); return; }
+  const r = (await env.CACHE.get('waReconex', 'json').catch(() => null) || []).filter(t => t > desde && Date.now() - t < 864e5);
+  if (r.length < 8) return;
+  const ses = await waJSON(env, `/api/sessions/${WA_SESION}`).catch(() => null); if (!ses) return;
+  const cfg = ses.config || {};
+  await waJSON(env, `/api/sessions/${WA_SESION}`, { method: 'PUT', body: JSON.stringify({ name: WA_SESION, config: { ...cfg, ignore: { ...(cfg.ignore || {}), status: true, groups: true, channels: true } } }) }).catch(() => {});
+  await env.CACHE.put('waOpt:v3', 'sin-grupos').catch(() => {});
+  await tgEnviar(env, '⚠️ <b>WhatsApp se reconectó muchas veces</b> desde que lee los grupos (la máquina gratis se queda sin memoria). Volví a apagar la lectura de grupos para proteger tu WhatsApp; la detección de pedidos en grupos queda en pausa.').catch(() => {});
+}
+
+/* ══ PEDIDOS EN GRUPOS: alguien escribe en un grupo "quién hace logos / páginas web" → el bot espera 2–5 min y le escribe por privado.
+   Muy estricto: filtro de frases + la IA confirma que es un pedido (no una oferta). Una sola vez por persona, máximo 5 al día,
+   lunes a sábado de 9am a 7pm (Miami). Fuera de eso, o si ya son 5, te avisa por Telegram con el mensaje listo para enviar tú. ══ */
+const WAGL_MAX_DIA = 5;
+const WAGL_RE = /(quien|quién|alguien|alguno|alguna|algun|algún|recomi[eé]nd|recomendaci|busco|buscando|necesito|ocupo|conocen|saben de|donde|dónde|anyone|any ?body|who (does|can|makes|knows)|looking for|need (a|an|someone)|recommend)/i;
+const WAGL_SVC = /(logo|logotipo|p[aá]ginas? ?web|paginas? de internet|sitios? web|web ?sites?|websites?|web designer|designer|dise[ñn]ador|dise[ñn]o gr[aá]fico|graphic design|branding|tienda (en l[ií]nea|online|virtual)|online store|landing)/i;
+const WAGL_OFERTA = /(ofrezco|ofrecemos|hacemos|te hago|les hago|hago logos|hago p[aá]ginas|dise[ñn]o logos|cont[aá]ctame|cont[aá]ctanos|escr[ií]beme al|promo|oferta|descuento|precio especial|desde \$|we (make|build|design|offer)|dm me|inbox me)/i;
+async function waGrupoMensaje(env, p) {
+  const t = String(p.body || '').trim();
+  if (!t || t.length > 400 || /https?:\/\//i.test(t)) return;
+  const n = normTxt(t);
+  if (!WAGL_RE.test(n) || !WAGL_SVC.test(n) || WAGL_OFERTA.test(n)) return;
+  const autor = String(p.participant || p.author || p._data?.key?.participant || p._data?.Info?.Sender || '').replace(/:\d+@/, '@');
+  if (!/@(c\.us|lid|s\.whatsapp\.net)$/.test(autor)) return;
+  const de = autor.replace('@s.whatsapp.net', '@c.us');
+  // Número real solo de los campos del autor (nunca de un mensaje citado u otro participante)
+  const alt = String(p._data?.key?.participantPn || p._data?.key?.participantAlt || p._data?.Info?.SenderAlt || '').replace(/:\d+@/, '@');
+  const num = /@c\.us$/.test(de) ? de.split('@')[0] : (/^\d{8,15}@(s\.whatsapp\.net|c\.us)$/.test(alt) ? alt.split('@')[0] : '');
+  const clave = 'waGL:' + (num || de);
+  if (!env.CACHE || await env.CACHE.get(clave).catch(() => null)) return;   // una sola vez por persona
+  const token = await firebaseLogin(env);
+  if (!(await automatizaciones(env, token)).waGrupos) return;
+  // Clientes, aliados, prospectos y remesistas: nunca
+  if (num) {
+    if ((await env.CACHE.get('waCon:' + num).catch(() => null)) === 'conocido' || await esRemesista(env, token, num)) return;
+    const [cl, po, al, pr] = await Promise.all(['clientes', 'portal', 'aliados', 'prospectos'].map(c => fsList(env, c, token).catch(() => [])));
+    const igual = x => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 7 && (num.endsWith(d.slice(-10)) || d.endsWith(num.slice(-10))); };
+    if ([...cl, ...po, ...al, ...pr].some(x => igual(x.telefono))) return;
+  }
+  // La IA confirma que la persona PIDE el servicio para ella (no lo ofrece, no comenta)
+  let ia = {};
+  try {
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', { method: 'POST', headers: { Authorization: `Bearer ${env.GROQ_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: GROQ_MODEL, temperature: 0, max_tokens: 120, response_format: { type: 'json_object' }, messages: [
+        { role: 'system', content: 'You classify a WhatsApp group message. pedido=true ONLY if the author is asking for someone to make a logo, a website, an online store or graphic design/branding FOR THEM (or for their business), e.g. "quién hace logos?", "alguien que haga páginas web?", "recomienden un diseñador". pedido=false if they offer the service, advertise, share a link, talk in general, joke, or ask about anything else. Be strict: when unsure, false. Output JSON {"pedido":bool,"servicio":"logo"|"web"|"tienda"|"diseno"|"ambos","idioma":"es"|"en"}' },
+        { role: 'user', content: t }] }) });
+    const d = await r.json().catch(() => ({}));
+    ia = JSON.parse(String(d.choices?.[0]?.message?.content || '{}'));
+  } catch (e) { return; }
+  if (ia.pedido !== true) return;
+  let grupo = '';
+  try { const g = await waJSON(env, `/api/${WA_SESION}/groups/${waChat(p.from)}`); grupo = String(g?.subject || g?.name || '').slice(0, 60); } catch (e) {}
+  const nombreWA = String(p._data?.pushName || p._data?.notifyName || p._data?.Info?.PushName || '').trim();
+  const nombre = /^[A-Za-zÁÉÍÓÚÑáéíóúñü]{2,20}$/.test(nombreWA.split(' ')[0] || '') ? nombreWA.split(' ')[0] : '';
+  const item = { de: num ? num + '@c.us' : de, num, nombre, grupo, texto: t.slice(0, 300), servicio: ia.servicio || 'ambos', idioma: ia.idioma === 'en' ? 'en' : 'es' };
+  await env.CACHE.put(clave, 'detectado', { expirationTtl: 400 * 86400 }).catch(() => {});
+  const { dia, hora } = waAhoraMiami();
+  const hoy = horaNY().fecha, cuenta = Number(await env.CACHE.get('waGLd:' + hoy).catch(() => 0)) || 0;
+  const quien = `${escHtml(nombreWA || '+' + (num || '?'))}${num ? ' · +' + num : ''}`;
+  if (![1, 2, 3, 4, 5, 6].includes(dia) || hora < 9 || hora >= 19 || cuenta >= WAGL_MAX_DIA) {
+    // Fuera de horario o ya van 5 hoy: te deja el mensaje listo para que lo envíes tú
+    const link = num ? `https://wa.me/${num}?text=${encodeURIComponent(waGLTexto(item))}` : '';
+    await tgEnviar(env, `🎯 <b>Pedido en un grupo${grupo ? ': ' + escHtml(grupo) : ''}</b>
+${quien}
+
+“${escHtml(item.texto)}”
+
+${cuenta >= WAGL_MAX_DIA ? 'Ya le escribí a 5 personas hoy' : 'Es fuera de horario'}, así que no le escribí.${link ? `
+<a href="${link}">Escribirle con el mensaje listo</a>` : ''}`).catch(() => {});
+    return;
+  }
+  const cola = await env.CACHE.get('waGLcola', 'json').catch(() => null) || [];
+  const espera = 120 + Math.floor(Math.random() * 180);
+  cola.push({ ...item, clave, enviarAt: Date.now() + espera * 1000 });
+  await env.CACHE.put('waGLcola', JSON.stringify(cola.slice(-20))).catch(() => {});
+  await tgEnviar(env, `🎯 <b>Pedido en un grupo${grupo ? ': ' + escHtml(grupo) : ''}</b>
+${quien}
+
+“${escHtml(item.texto)}”
+
+Le escribo por privado en unos ${Math.round(espera / 60)} minutos, para que se vea natural.`).catch(() => {});
+}
+function waGLTexto(x) {
+  const en = x.idioma === 'en', n = x.nombre ? ' ' + x.nombre : '';
+  const g = x.grupo ? (en ? `in the ${x.grupo} group` : `en el grupo ${x.grupo}`) : (en ? 'in the group' : 'en el grupo');
+  const busca = en ? { logo: 'someone to make a logo', web: 'someone for a website', tienda: 'someone to build an online store', diseno: 'a graphic designer', ambos: 'someone for a logo and website' }[x.servicio] || 'someone for a website'
+    : { logo: 'alguien que te haga el logo', web: 'alguien para tu página web', tienda: 'alguien que te haga una tienda en línea', diseno: 'un diseñador', ambos: 'alguien para tu logo y página web' }[x.servicio] || 'alguien para tu página web';
+  const hace = en ? { logo: 'logos and branding', tienda: 'websites and online stores', diseno: 'logos and graphic design' }[x.servicio] || 'websites and logos'
+    : { logo: 'logos e identidad de marca', tienda: 'páginas web y tiendas en línea', diseno: 'logos y diseño gráfico' }[x.servicio] || 'páginas web y logos';
+  const V = en ? [
+    `Hi${n}! I saw your message ${g} looking for ${busca}. I'm Andrés from DGP Global Group, we make ${hace} for businesses, in English and Spanish. What kind of business is it? Happy to show you some of our work and a price.`,
+    `Hi${n}, how are you? I'm reaching out because I saw ${g} that you were looking for ${busca}. That's exactly what I do at DGP Global Group. Tell me a bit about your business and I'll send you examples and a free quote.`,
+    `Hello${n}! I saw ${g} you asked about ${busca}. At DGP Global Group we make ${hace}; if you still need it, tell me about your business and I'll show you some projects.`
+  ] : [
+    `Hola${n}! Vi tu mensaje ${g} buscando ${busca}. Soy Andrés, de DGP Global Group: hacemos ${hace} para negocios, en español e inglés. ¿Para qué tipo de negocio es? Con gusto te muestro trabajos y te paso precio.`,
+    `Hola${n}, ¿cómo estás? Te escribo porque vi ${g} que estabas buscando ${busca}. Me dedico justo a eso con DGP Global Group. Si me cuentas un poco de tu negocio te envío ejemplos y una cotización sin compromiso.`,
+    `Hola${n}! Saludos. Vi que ${g} preguntaste por ${busca}. En DGP Global Group hacemos ${hace}; si todavía lo necesitas, cuéntame de qué es tu negocio y te muestro algunos trabajos.`
+  ];
+  return V[Math.abs([...String(x.num || x.de)].reduce((a, c) => a + c.charCodeAt(0), 0)) % V.length];
+}
+// Envía los mensajes de la cola cuando ya pasó la espera (se revisa con los avisos de WhatsApp y cada hora)
+async function waGLProcesar(env) {
+  if (!env.CACHE) return;
+  if (globalThis._waGLt && Date.now() - globalThis._waGLt < 45000) return;
+  globalThis._waGLt = Date.now();
+  const cola = await env.CACHE.get('waGLcola', 'json').catch(() => null) || [];
+  if (!cola.length) return;
+  const listos = cola.filter(x => x.enviarAt <= Date.now()), resto = cola.filter(x => x.enviarAt > Date.now());
+  if (!listos.length) return;
+  await env.CACHE.put('waGLcola', JSON.stringify(resto)).catch(() => {});
+  const token = await firebaseLogin(env);
+  for (const x of listos) {
+    if ((await env.CACHE.get(x.clave).catch(() => null)) === 'enviado') continue;
+    const { dia, hora } = waAhoraMiami(); const hoy = horaNY().fecha;
+    const cuenta = Number(await env.CACHE.get('waGLd:' + hoy).catch(() => 0)) || 0;
+    if (![1, 2, 3, 4, 5, 6].includes(dia) || hora < 9 || hora >= 19 || cuenta >= WAGL_MAX_DIA) continue;
+    const texto = waGLTexto(x);
+    try {
+      await waFetch(env, '/api/startTyping', { method: 'POST', body: JSON.stringify({ session: WA_SESION, chatId: x.de }) }).catch(() => {});
+      await new Promise(r => setTimeout(r, 5000 + Math.random() * 4000));
+      await waFetch(env, '/api/stopTyping', { method: 'POST', body: JSON.stringify({ session: WA_SESION, chatId: x.de }) }).catch(() => {});
+      await env.CACHE.put('waBotTx:' + x.de, String(Date.now()), { expirationTtl: 300 }).catch(() => {});
+      const enviado = await waEnviarTexto(env, x.de, texto);
+      const mid = enviado?.id?._serialized || enviado?.id?.id || (typeof enviado?.id === 'string' ? enviado.id : '');
+      if (mid) await env.CACHE.put('waBotId:' + mid, '1', { expirationTtl: 600 }).catch(() => {});
+    } catch (e) { await tgEnviar(env, `⚠️ No pude escribirle a ${escHtml(x.nombre || '+' + x.num)} (pedido del grupo ${escHtml(x.grupo || '')}): ${escHtml(e.message)}`).catch(() => {}); continue; }
+    await env.CACHE.put(x.clave, 'enviado', { expirationTtl: 400 * 86400 }).catch(() => {});
+    await env.CACHE.put('waGLd:' + hoy, String(cuenta + 1), { expirationTtl: 3 * 86400 }).catch(() => {});
+    // Queda en Prospectos (y lo que responda se va guardando ahí)
+    if (x.num) {
+      const id = await fsCreate(env, 'prospectos', { nombre: (x.nombre || '+' + x.num).slice(0, 80), negocio: '', telefono: '+' + x.num, correo: '', servicio: { logo: 'Logo', web: 'Página web', tienda: 'Tienda en línea', diseno: 'Diseño gráfico', ambos: 'Logo y página web' }[x.servicio] || '',
+        mensaje: x.texto, ultimoMensaje: '', notas: `Pidió en el grupo de WhatsApp ${x.grupo || ''}: "${x.texto}". El bot le escribió por privado.`, origen: 'whatsapp', creadoPor: 'grupo', estado: 'contactado', intentos: 1, createdAt: new Date() }, token).catch(() => null);
+      if (id) await env.CACHE.put('waCon:' + x.num, 'p:' + id, { expirationTtl: 30 * 86400 }).catch(() => {});
+    }
+    await tgEnviar(env, `✅ <b>Le escribí a ${escHtml(x.nombre || '+' + x.num)}</b>${x.num ? ' · +' + x.num : ''} (pedido del grupo ${escHtml(x.grupo || '')}):
+
+${escHtml(texto)}
+
+Quedó en Prospectos. Si responde, te llega por WhatsApp como siempre.`).catch(() => {});
+  }
+}
+
+/* ══ SEGUIMIENTO DE PROSPECTOS FRÍOS POR WHATSAPP: solo personas que te escribieron por WhatsApp preguntando por un servicio,
+   no compraron y llevan entre 5 y 45 días sin escribir. Un solo mensaje por persona, máximo 3 al día, lunes a sábado 10am–6pm. ══ */
+async function waSeguimientoFrios(env) {
+  if (!env.WA_URL || !env.WA_KEY || !env.CACHE) return null;
+  const { dia, hora } = waAhoraMiami();
+  if (![1, 2, 3, 4, 5, 6].includes(dia) || hora < 10 || hora >= 18) return null;
+  const token = await firebaseLogin(env);
+  if (!(await automatizaciones(env, token)).waSeguimiento) return null;
+  const hoy = horaNY().fecha; let cuenta = Number(await env.CACHE.get('waSegD:' + hoy).catch(() => 0)) || 0;
+  if (cuenta >= 3) return null;
+  const [pr, cl, po, al] = await Promise.all(['prospectos', 'clientes', 'portal', 'aliados'].map(c => fsList(env, c, token).catch(() => [])));
+  const dias = f => (Date.now() - new Date(f).getTime()) / 864e5;
+  const igualA = num => x => { const d = String(x || '').replace(/\D/g, ''); return d.length >= 7 && (num.endsWith(d.slice(-10)) || d.endsWith(num.slice(-10))); };
+  const L = pr.filter(x => x.origen === 'whatsapp' && x.creadoPor === 'whatsapp' && !x.seguimientoWAAt && ['nuevo', 'contactado', 'respondio', 'cotizado'].includes(x.estado || 'nuevo')
+    && x.ultimoMensajeAt && dias(x.ultimoMensajeAt) >= 5 && dias(x.ultimoMensajeAt) <= 45 && (x.servicio || x.interesWA || x.mensaje) && waTelIntl(x.telefono))
+    .sort((a, b) => String(b.ultimoMensajeAt).localeCompare(String(a.ultimoMensajeAt)));
+  const hechos = [];
+  for (const x of L) {
+    if (cuenta >= 3 || hechos.length >= 1) break;   // uno por hora como máximo
+    const num = waTelIntl(x.telefono), igual = igualA(num);
+    if ([...cl, ...po, ...al].some(c => igual(c.telefono)) || await esRemesista(env, token, num)) continue;
+    if (await env.CACHE.get('waSil:' + num + '@c.us').catch(() => null)) continue;   // le escribiste hoy
+    const en = idiomaTexto(String(x.mensaje || x.ultimoMensaje || '')) === 'en';
+    const nom = String(x.nombre || '').split(' ')[0];
+    const n = /^[A-Za-zÁÉÍÓÚÑáéíóúñü]{2,20}$/.test(nom) ? ' ' + nom : '';
+    const tema = String(x.servicio || x.interesWA || '').trim();
+    const sobre = tema && tema.length <= 60 ? tema.charAt(0).toLowerCase() + tema.slice(1) : (en ? 'your project' : 'tu proyecto');
+    const texto = en
+      ? `Hi${n}! It's Andrés from DGP Global Group. A few days ago we talked about ${sobre}. Are you still interested? If you'd like, we can pick it up and I'll send you a proposal this week.`
+      : `Hola${n}! Te escribe Andrés de DGP Global Group. Hace unos días hablamos sobre ${sobre}. ¿Sigues interesado? Si quieres lo retomamos y te paso una propuesta esta semana.`;
+    const chat = num + '@c.us';
+    try {
+      await waFetch(env, '/api/startTyping', { method: 'POST', body: JSON.stringify({ session: WA_SESION, chatId: chat }) }).catch(() => {});
+      await new Promise(r => setTimeout(r, 4000 + Math.random() * 3000));
+      await waFetch(env, '/api/stopTyping', { method: 'POST', body: JSON.stringify({ session: WA_SESION, chatId: chat }) }).catch(() => {});
+      await env.CACHE.put('waBotTx:' + chat, String(Date.now()), { expirationTtl: 300 }).catch(() => {});
+      await waEnviarTexto(env, chat, texto);
+    } catch (e) { continue; }
+    await fsUpdate(env, `prospectos/${x._id}`, { seguimientoWAAt: new Date().toISOString(), ...(x.estado === 'nuevo' || !x.estado ? { estado: 'contactado' } : {}) }, ['seguimientoWAAt', ...(x.estado === 'nuevo' || !x.estado ? ['estado'] : [])], token).catch(() => {});
+    cuenta++; await env.CACHE.put('waSegD:' + hoy, String(cuenta), { expirationTtl: 3 * 86400 }).catch(() => {});
+    hechos.push(x.nombre || '+' + num);
+    await tgEnviar(env, `🔁 <b>Seguimiento por WhatsApp a ${escHtml(x.nombre || '+' + num)}</b> · +${num}
+(te escribió hace ${Math.round(dias(x.ultimoMensajeAt))} días${tema ? ' por ' + escHtml(tema) : ''})
+
+${escHtml(texto)}`).catch(() => {});
+  }
+  return hechos.length ? hechos : null;
 }
 /* Copia de los mensajes de WhatsApp en Supabase (proyecto de DGP), no en Firebase, para no gastar lecturas y escrituras de Firestore.
    El panel la escucha en vivo. El bot entra con su misma sesión de Firebase: Supabase acepta solo correos del equipo (tabla wa_equipo).
@@ -2951,6 +3149,8 @@ async function handleWAWebhook(request, env, ctx) {
   let ev = {}; try { ev = JSON.parse(cuerpo); } catch (e) { return new Response('ok'); }
   const tarea = (async () => {
     const p = ev.payload || {};
+    await waGLProcesar(env).catch(e => console.warn('WA grupos cola', e));
+    if (ev.event === 'message' && !p.fromMe && /@g\.us$/.test(String(p.from || ''))) { await waGrupoMensaje(env, p).catch(e => console.warn('WA grupos', e)); return; }
     if (/@(g\.us|newsletter|broadcast)$/.test(String(p.from || p.to || '')) || /@(g\.us|newsletter|broadcast)$/.test(String(p.to || ''))) return;   // grupos: nunca se procesan
     // Copia de cada mensaje en Firestore: el panel lo muestra al instante sin pedirle nada a WAHA
     if (ev.event === 'message.any') await waGuardarLocal(env, p).catch(e => console.warn('WA copia', e));
@@ -2988,7 +3188,7 @@ async function handleWAWebhook(request, env, ctx) {
       if (st === cfg.estado) return;
       await fsGuardar(env, 'config/whatsapp', { estado: st, fecha: new Date().toISOString(), yo: ev.me?.id || cfg.yo || '' }, token).catch(() => {});
       if (st === 'WORKING' && env.CACHE) { const r = (await env.CACHE.get('waReconex', 'json').catch(() => null) || []).filter(t => Date.now() - t < 864e5); r.push(Date.now()); await env.CACHE.put('waReconex', JSON.stringify(r.slice(-200))).catch(() => {}); }
-      if (st === 'WORKING') await waOptimizar(env).catch(e => console.warn('WA optimizar', e));
+      if (st === 'WORKING') { await waOptimizar(env).catch(e => console.warn('WA optimizar', e)); await waVigilarGrupos(env).catch(() => {}); }
       if (st === 'WORKING' && cfg.estado !== 'STARTING') await tgEnviar(env, `💬 <b>WhatsApp conectado</b>${ev.me?.id ? ` · +${escHtml(String(ev.me.id).split('@')[0])}` : ''}. Ya puedes usarlo desde el panel.`).catch(() => {});
       else if (['SCAN_QR_CODE', 'FAILED', 'STOPPED'].includes(st) && cfg.estado === 'WORKING') await tgEnviar(env, `⚠️ <b>WhatsApp se desconectó</b> (${escHtml(st)}). Entra al panel → WhatsApp y vuelve a escanear el código QR.`).catch(() => {});
     }
@@ -4660,7 +4860,7 @@ async function handleSmm(request, env) {
 async function automatizaciones(env, token) {
   const c = await fsGet(env, 'config/automatizaciones', token).catch(() => null) || {};
   return { cobrador: c.cobrador !== false, vendedor: c.vendedor !== false, briefing: c.briefing !== false, correoPago: c.correoPago !== false,
-    smmAvisos: c.smmAvisos !== false, susCorreo: c.susCorreo !== false, bienvenida: c.bienvenida !== false, resenaAuto: c.resenaAuto !== false, waFactura: c.waFactura !== false, waCobro: c.waCobro !== false, waRecibo: c.waRecibo !== false, waFueraHorario: c.waFueraHorario !== false, waProspectos: c.waProspectos === true, waProspectoAuto: c.waProspectoAuto !== false, waRemesista: c.waRemesista !== false, informeWeb: c.informeWeb !== false, informeCanal: ['whatsapp', 'correo', 'ambos'].includes(c.informeCanal) ? c.informeCanal : 'ambos' };
+    smmAvisos: c.smmAvisos !== false, susCorreo: c.susCorreo !== false, bienvenida: c.bienvenida !== false, resenaAuto: c.resenaAuto !== false, waFactura: c.waFactura !== false, waCobro: c.waCobro !== false, waRecibo: c.waRecibo !== false, waFueraHorario: c.waFueraHorario !== false, waProspectos: c.waProspectos === true, waProspectoAuto: c.waProspectoAuto !== false, waGrupos: c.waGrupos !== false, waSeguimiento: c.waSeguimiento !== false, waRemesista: c.waRemesista !== false, informeWeb: c.informeWeb !== false, informeCanal: ['whatsapp', 'correo', 'ambos'].includes(c.informeCanal) ? c.informeCanal : 'ambos' };
 }
 
 /* ══════════════════════════════════════════════════════════════
