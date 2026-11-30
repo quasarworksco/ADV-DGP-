@@ -208,6 +208,7 @@ export default {
       ctx.waitUntil(gdPendientes(env).catch(e => console.warn('Dominios pendientes', e)));
       if (env.WA_URL && env.WA_KEY) ctx.waitUntil((async () => { globalThis._waGLt = 0; await waGLProcesar(env); await waVigilarGrupos(env); await waOptimizar(env); })().catch(e => console.warn('WA grupos', e)));
       if (env.WA_URL && env.WA_KEY) ctx.waitUntil(waSeguimientoFrios(env).catch(e => avisoError(env, 'Seguimiento por WhatsApp', e)));
+      if (horaNY().hora === 9) ctx.waitUntil(pzLlamarHoy(env).catch(e => avisoError(env, 'Lista de llamadas', e)));
       ctx.waitUntil((async () => { if (!env.CACHE || await env.CACHE.get('fixSaldosFavor1')) return; await env.CACHE.put('fixSaldosFavor1', '1');
         const t = await firebaseLogin(env); const L = await aplicarSaldosFavor(env, t, null); if (L.length) await tgEnviar(env, ['💵 <b>Saldos a favor aplicados</b> (sobrantes que no se habían abonado)', ...L].join('\n')); })().catch(e => console.warn('fix saldos', e)));
       if (new Date().getUTCHours() % 3 === 0) ctx.waitUntil(conAltair(env, 'seguidores', 'Revisando pedidos de seguidores…', () => revisarPedidosSmm(env), () => 'Revisé los pedidos de seguidores').catch(e => avisoError(env, 'Pedidos de seguidores', e)));
@@ -830,7 +831,7 @@ async function handleVerificar(request, env, firebaseLogin) {
 //  Diagnóstico: GET /diagnostico[?ia=1][&telegram=1]
 //  Lo usa el botón "Probar sistema". No devuelve secretos, solo si funcionan.
 // ══════════════════════════════════════════════════════════════
-const WORKER_VERSION = '2026-11-30c';
+const WORKER_VERSION = '2026-11-30d';
 const IMG_PRUEBA = 'https://adv.dgp-link.com/diagnostico-comprobante.png';
 
 async function handleDiagnostico(request, env, firebaseLogin) {
@@ -6704,6 +6705,21 @@ function pzSeguimientoTexto(p, cfg) {
   const en = (p.correo?.idioma || p.idioma) !== 'es', pila = p.nombrePila || '', entrega = String(cfg.entrega || '24');
   const ej = PZ_EJEMPLO[p.categoria];
   const asunto = 'Re: ' + String(p.asuntoEnviado || p.correo?.asunto || '').replace(/^re:\s*/i, '');
+  if (p.segmento !== 'aliado' && Number(p.clicsHumanos) > 0) {
+    // Vio el ejemplo: mensaje corto que pide el siguiente paso más fácil (logo o fotos), con WhatsApp como atajo
+    const neg = pzNombreCorto(p.nombre), ejN = PZ_EJ_NOMBRE[ej] || '';
+    const cuerpoC = en
+      ? [`Hi ${pila || 'there'},`, '', `Quick follow-up. If ${ejN ? 'the ' + ejN + ' site' : 'our work'} gave you some ideas for ${neg}, I'd be happy to put together a free draft of your website so you can see it before deciding anything.`, '',
+        `All I need is your logo or 2-3 photos of your work. Just reply to this email with them (or simply reply "YES" and I'll start with what's online). Your draft will be ready in ${entrega} hours, and you only pay $295 if you love it.`, '',
+        `If texting is easier, here's my WhatsApp: +1 (239) 823-1738.`, '',
+        cfg.firma || 'Paúl Andrés Espina', 'DGP Global Group', 'Calls: +1 (945) 302-2923'].join('\n')
+      : [`Hola${pila ? ' ' + pila : ''},`, '', `Te escribo de nuevo rápido. Si ${ejN ? 'la página de ' + ejN : 'nuestros trabajos'} te dio ideas para ${neg}, con gusto te armo un borrador gratis de tu página para que la veas antes de decidir nada.`, '',
+        `Solo necesito tu logo o 2-3 fotos de tu trabajo. Respóndeme este correo con ellas (o solo responde "SÍ" y empiezo con lo que hay en internet). El borrador estará listo en ${entrega} horas y solo pagas $295 si te encanta.`, '',
+        `Si te queda más fácil por mensaje, este es mi WhatsApp: +1 (239) 823-1738.`, '',
+        cfg.firma || 'Paúl Andrés Espina', 'DGP Global Group', 'Llamadas: +1 (945) 302-2923'].join('\n');
+    const fechaC = String(p.enviadoEn || '').slice(0, 10), origC = String(p.correo?.cuerpo || '').split('\n').map(l => '> ' + l).join('\n');
+    return { asunto, cuerpo: cuerpoC, cita: origC ? `\n\n${en ? `On ${fechaC}, ${cfg.firma || 'Paúl Andrés Espina'} wrote:` : `El ${fechaC}, ${cfg.firma || 'Paúl Andrés Espina'} escribió:`}\n${origC}` : '', en };
+  }
   if (p.segmento === 'aliado') {
     const c2 = en
       ? [`Hi ${pila || 'there'},`, '', `Just checking that you saw my message below. Our partner program is free to join: special pricing so you can offer websites to your clients, delivered in ${entrega} hours.`, '', `Reply "PARTNER" and I'll send you the price list.`, '', cfg.firma || 'Paúl Andrés Espina', 'DGP Global Group', 'WhatsApp: +1 (239) 823-1738', 'Calls: +1 (945) 302-2923'].join('\n')
@@ -6766,6 +6782,7 @@ async function pzConEnlaces(env, p, cuerpo) {
   destinos.forEach(d => { html = html.split(escHtml(d)).join(`<a href="${url}" style="color:#1438cc;font-weight:600">${escHtml(PZ_EJ_NOMBRE[d])}</a>`); });
   return { texto, html };
 }
+const PZ_ORG_ROBOT = /microsoft|amazon|google|proofpoint|mimecast|barracuda|cisco|forcepoint|zscaler|trend ?micro|digitalocean|ovh|hetzner|linode|akamai|fortinet|sophos|palo ?alto|symantec|broadcom|fastly|oracle|alibaba|tencent|choopa|vultr|leaseweb|m247|datacamp|hostinger|godaddy|ionos|rackspace|cloudflare|mailchannels|spamhaus|vadesecure|hornetsecurity|libraesva|trustwave|appriver|zix|ironport/i;
 async function handleVer(request, env) {
   const H = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' };
   const u = new URL(request.url), k = String(u.searchParams.get('k') || ''), f = u.searchParams.get('f') || '';
@@ -6778,7 +6795,15 @@ async function handleVer(request, env) {
   const dom = PZ_EJEMPLO[p.categoria];
   const url = dom ? `https://${dom}/` : (en ? 'https://dgpglobalgroup.com/en/portfolio/' : porDefecto);
   const ahora = new Date().toISOString();
-  await fsUpdate(env, `prospeccion/${k}`, { clics: (Number(p.clics) || 0) + 1, ultimoClic: ahora }, ['clics', 'ultimoClic'], token).catch(() => {});
+  // ¿Persona o robot de seguridad del correo? (Microsoft, Proofpoint, Mimecast… abren los enlaces solos para revisarlos)
+  const org = String(request.cf?.asOrganization || ''), ua = String(request.headers.get('User-Agent') || '');
+  const trasEnvio = p.enviadoEn ? (Date.now() - Date.parse(p.seguimientoEn && Date.parse(p.seguimientoEn) > Date.parse(p.enviadoEn) ? p.seguimientoEn : p.enviadoEn)) / 1000 : 9e9;
+  const robot = PZ_ORG_ROBOT.test(org) || /headless|bot|crawl|spider|python|curl|wget|preview|scanner/i.test(ua) || trasEnvio < 90;
+  const log = [...(Array.isArray(p.clicsLog) ? p.clicsLog : []), { t: ahora, org: org.slice(0, 60), pais: String(request.cf?.country || ''), robot }].slice(-12);
+  const humanos = (Number(p.clicsHumanos) || 0) + (robot ? 0 : 1);
+  await fsUpdate(env, `prospeccion/${k}`, { clics: (Number(p.clics) || 0) + 1, ultimoClic: ahora, clicsLog: log, clicsHumanos: humanos, ...(robot ? {} : { ultimoClicHumano: ahora }) },
+    ['clics', 'ultimoClic', 'clicsLog', 'clicsHumanos', ...(robot ? [] : ['ultimoClicHumano'])], token).catch(() => {});
+  if (robot) return new Response(JSON.stringify({ url }), { headers: H });   // los robots no avisan
   // Aviso por Telegram (una vez cada 12 horas por negocio)
   if (!await env.CACHE.get('pz:clic:' + k)) {
     await env.CACHE.put('pz:clic:' + k, ahora, { expirationTtl: 12 * 3600 });
@@ -6787,6 +6812,28 @@ async function handleVer(request, env) {
       '', p.telefono ? 'Es buen momento para llamarle.' : 'Es buen momento para escribirle.'].filter(x => x !== null && x !== undefined).join('\n').replace(/\n{3,}/g, '\n\n')).catch(() => {});
   }
   return new Response(JSON.stringify({ url }), { headers: H });
+}
+
+/* ── Lista de llamadas de la mañana: quien abrió tu ejemplo (persona, no robot) en los últimos 10 días, tiene teléfono y no ha respondido ── */
+async function pzLlamarHoy(env) {
+  if (!env.CACHE) return null;
+  const hoy = horaNY().fecha;
+  if (await env.CACHE.get('pz:llamar:' + hoy)) return null;
+  const { dia } = waAhoraMiami(); if (dia === 0) return null;
+  const token = await firebaseLogin(env);
+  const base = `projects/${env.FIREBASE_PROJECT || PROJECT_DEFAULT}/databases/(default)/documents`;
+  const q = await fetch(`https://firestore.googleapis.com/v1/${base}:runQuery`, { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'prospeccion' }], where: { fieldFilter: { field: { fieldPath: 'clics' }, op: 'GREATER_THAN', value: { integerValue: '0' } } }, limit: 300 } }) }).then(r => r.json()).catch(() => []);
+  const L = (Array.isArray(q) ? q : []).filter(r => r.document).map(x => ({ _id: x.document.name.split('/').pop(), ...fromFields(x.document.fields || {}) }))
+    .filter(x => x.telefono && x.estado === 'enviado' && x.segmento !== 'aliado')
+    .filter(x => { const t = x.ultimoClicHumano || (!Array.isArray(x.clicsLog) ? x.ultimoClic : null); return t && Date.now() - Date.parse(t) < 10 * 864e5; })
+    .filter(x => !x.llamadoEn)
+    .sort((a, b) => String(b.ultimoClicHumano || b.ultimoClic).localeCompare(String(a.ultimoClicHumano || a.ultimoClic))).slice(0, 8);
+  await env.CACHE.put('pz:llamar:' + hoy, '1', { expirationTtl: 2 * 86400 });
+  if (!L.length) return null;
+  const filas = L.map((x, i) => `${i + 1}. <b>${escHtml(x.nombre)}</b>${x.contacto ? ' · ' + escHtml(x.contacto) : ''}\n   📞 ${escHtml(x.telefono)} · ${escHtml([x.ciudad, x.estadoUS].filter(Boolean).join(', '))}${Number(x.clicsHumanos) > 1 || Number(x.clics) > 1 ? ' · lo vio ' + (Number(x.clicsHumanos) || Number(x.clics)) + ' veces' : ''}${Array.isArray(x.clicsLog) ? '' : ' · (sin verificar)'}`).join('\n');
+  await tgEnviar(env, `📞 <b>Llamadas de hoy: ${L.length} negocio${L.length === 1 ? '' : 's'} que abrieron tu ejemplo</b>\n\n${filas}\n\n<b>Qué decir (en inglés):</b> "Hi, this is Andrés from DGP Global Group. I sent you an email about a website for your business, and I wanted to see if you had any questions. We build it first and you only pay $295 if you like it. Would you like me to put together a free draft?"\n\nSi no contesta, deja un mensaje de voz corto con tu nombre y tu WhatsApp.`).catch(() => {});
+  return L.length;
 }
 
 /* ── Recuperar: cotizaciones tuyas sin aceptar y prospectos que dejaron de responder (>30 días). Una sola vez por persona. ── */
@@ -6878,8 +6925,10 @@ async function pzEnvioAutomatico(env, forzar) {
   let ok = 0; const errores = [];
   // a) Seguimientos vencidos (hasta la mitad del turno)
   const limite = Date.now() - 4 * 864e5;
+  const calienteLim = Date.now() - 3 * 3600e3;
   const segs = cfg.seguimiento === false ? [] : (await pzPorEstado(env, 'enviado', 300, token))
-    .filter(p => !p.seguimientoEn && !p.duplicado && p.enviadoEn && Date.parse(p.enviadoEn) < limite).sort((a, b) => String(a.enviadoEn).localeCompare(String(b.enviadoEn)));
+    .filter(p => !p.seguimientoEn && !p.duplicado && p.enviadoEn && (Date.parse(p.enviadoEn) < limite || (Number(p.clicsHumanos) > 0 && p.ultimoClicHumano && Date.parse(p.ultimoClicHumano) < calienteLim)))
+    .sort((a, b) => (Number(b.clicsHumanos) > 0) - (Number(a.clicsHumanos) > 0) || String(a.enviadoEn).localeCompare(String(b.enviadoEn)));
   for (const p of segs.slice(0, Math.min(segs.length, Math.ceil(n / 2)))) {
     const r = await pzEnviarSeguimiento(env, p, cfg, token).catch(e => ({ ok: false, error: e.message }));
     if (r.ok) ok++; else errores.push('seg: ' + r.error);
@@ -6978,7 +7027,8 @@ async function handleProspeccion(request, env) {
             porIdioma: L.reduce((m, x) => { const i = (x.correo?.idioma || x.idioma || '?'); m[i] = (m[i] || 0) + 1; return m; }, {}),
             porWebTipo: L.reduce((m, x) => { m[x.webTipo || (x.web ? 'web' : 'sinweb')] = (m[x.webTipo || (x.web ? 'web' : 'sinweb')] || 0) + 1; return m; }, {}),
             clicsTotales: L.reduce((a, x) => a + (Number(x.clics) || 0), 0), variosClics: L.filter(x => Number(x.clics) > 1).length,
-            ultimos: L.sort((a, b) => String(b.ultimoClic).localeCompare(String(a.ultimoClic))).slice(0, 12).map(x => ({ cat: x.categoria, ciudad: x.ciudad, est: x.estadoUS, estado: x.estado, clics: x.clics, tel: !!x.telefono, enviado: String(x.enviadoEn || '').slice(0, 10), clic: String(x.ultimoClic || '').slice(0, 16), fuente: x.fuente })) }; }
+            humanos: L.filter(x => Number(x.clicsHumanos) > 0).length, robots: L.filter(x => Array.isArray(x.clicsLog) && !Number(x.clicsHumanos)).length, sinVerificar: L.filter(x => !Array.isArray(x.clicsLog)).length,
+            ultimos: L.sort((a, b) => String(b.ultimoClic).localeCompare(String(a.ultimoClic))).slice(0, 12).map(x => ({ cat: x.categoria, humanos: x.clicsHumanos || 0, org: (x.clicsLog || []).slice(-1)[0]?.org || '', ciudad: x.ciudad, est: x.estadoUS, estado: x.estado, clics: x.clics, tel: !!x.telefono, enviado: String(x.enviadoEn || '').slice(0, 10), clic: String(x.ultimoClic || '').slice(0, 16), fuente: x.fuente })) }; }
         if (b.forzar) out.prueba = await pzEnvioAutomatico(env, true).catch(e => ({ error: e.message, stack: String(e.stack || '').slice(0, 300) }));
         return json(request, { ok: true, ...out });
       }
