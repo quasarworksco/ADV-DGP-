@@ -5438,13 +5438,13 @@ async function abrirUsuarios() {
         ? '<div class="ll-sub">Solo el administrador del panel puede crear usuarios y cambiar permisos.</div>'
         : `<div class="ll-sub" style="margin-bottom:12px">Todavía no hay administrador. Para activarte como administrador te enviamos un código a Telegram (al chat de Altair).</div>
            <button class="ll-btn" style="background:var(--blue)" onclick="usReclamar(this)">Enviarme el código</button>
-           <div id="us-cod" hidden style="margin-top:14px;display:flex;gap:8px"><input id="us-cod-in" class="ap-sel" inputmode="numeric" maxlength="6" placeholder="Código de 6 dígitos" style="flex:1"><button class="ll-btn" style="background:var(--blue)" onclick="usConfirmar(this)">Confirmar</button></div>`;
+           <div id="us-cod" hidden style="margin-top:16px"><input id="us-cod-in" class="ap-sel" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Código de 6 dígitos" style="font-size:20px;letter-spacing:6px;text-align:center;margin-bottom:10px" onkeydown="if(event.key==='Enter')usConfirmar(this.nextElementSibling)"><button class="ll-btn" style="background:var(--blue)" onclick="usConfirmar(this)">Confirmar</button></div>`;
       return;
     }
     await usLista();
   } catch (e) { document.getElementById('mp-body').innerHTML = `<div class="ll-sub" style="color:var(--red,#dc2626)">${esc(e.message)}</div>`; }
 }
-async function usReclamar(btn) { btn.disabled = true; try { await usApi('reclamar'); toast('Te enviamos el código a Telegram'); const c = document.getElementById('us-cod'); c.hidden = false; c.style.display = 'flex'; document.getElementById('us-cod-in').focus(); } catch (e) { toast(e.message, 'err'); btn.disabled = false; } }
+async function usReclamar(btn) { btn.disabled = true; try { await usApi('reclamar'); toast('Te enviamos el código a Telegram'); const c = document.getElementById('us-cod'); c.hidden = false; document.getElementById('us-cod-in').focus(); } catch (e) { toast(e.message, 'err'); btn.disabled = false; } }
 async function usConfirmar(btn) {
   btn.disabled = true;
   try { await usApi('confirmar', { codigo: document.getElementById('us-cod-in').value }); window._acceso = { ...(window._acceso || {}), admin: true }; toast('Ya eres el administrador del panel'); await usLista(); }
@@ -5462,7 +5462,7 @@ async function usLista() {
       <button class="ll-mini" onclick="usForm('${esc(u.correo)}')">Permisos</button>
       ${u.gestionable ? `<button class="ll-mini" onclick="usClave('${esc(u.correo)}')">Clave</button>` : ''}
       <button class="ll-mini" onclick="usQuitar('${esc(u.correo)}')">Quitar</button></div>`}</div>`;
-  document.getElementById('mp-body').innerHTML = `<div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap"><button class="ll-btn" style="background:var(--blue)" onclick="usForm()">Nuevo usuario</button><button class="ll-mini" onclick="usForm(null, true)">Dar acceso a una cuenta existente</button></div>
+  document.getElementById('mp-body').innerHTML = `<div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap;align-items:center"><button class="ll-btn" style="background:var(--blue);flex:1;min-width:160px" onclick="usForm()">Nuevo usuario</button><button class="ll-mini" onclick="usForm(null, true)">Dar acceso a una cuenta existente</button></div>
     ${_usL.map(fila).join('')}
     <div class="ll-sub" style="margin-top:12px">Las cuentas sin permisos marcados (las de antes) tienen acceso completo hasta que les asignes secciones.</div>`;
 }
@@ -5480,7 +5480,7 @@ function usForm(correo, existente) {
       : campo('us-usu', 'Usuario (o correo)', '', 'autocapitalize="none" placeholder="Ej: ana.perez"') + `<label style="display:block;margin-bottom:10px;font-size:12.5px;font-weight:600">Clave (mínimo 8)<div style="display:flex;gap:6px;margin-top:4px"><input id="us-cla" class="ap-sel" style="flex:1" autocomplete="new-password"><button class="ll-mini" type="button" onclick="document.getElementById('us-cla').value=usClaveNueva()">Generar</button></div></label>`}
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px"><b style="font-size:13px">Permisos</b><span><button class="ll-mini" type="button" onclick="document.querySelectorAll('.us-chk').forEach(c=>c.checked=true)">Todo</button> <button class="ll-mini" type="button" onclick="document.querySelectorAll('.us-chk').forEach(c=>c.checked=false)">Nada</button></span></div>
     ${usChecks(u ? (u.permisos || US_GRUPOS.flatMap(g => g[1].map(x => x[0]))) : [])}
-    <div style="display:flex;gap:8px;margin-top:16px"><button class="ll-btn" style="background:var(--blue)" onclick="usGuardar(this, ${u ? `'${esc(u.correo)}'` : 'null'}, ${existente ? 'true' : 'false'})">${u ? 'Guardar permisos' : 'Crear acceso'}</button><button class="ll-mini" onclick="abrirUsuarios()">Volver</button></div>`);
+    <div style="display:flex;gap:8px;margin-top:16px;align-items:center"><button class="ll-btn" style="background:var(--blue);flex:1" onclick="usGuardar(this, ${u ? `'${esc(u.correo)}'` : 'null'}, ${existente ? 'true' : 'false'})">${u ? 'Guardar permisos' : 'Crear acceso'}</button><button class="ll-mini" onclick="abrirUsuarios()">Volver</button></div>`);
 }
 function usClaveNueva() { const a = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from(crypto.getRandomValues(new Uint32Array(12)), n => a[n % a.length]).join(''); }
 async function usGuardar(btn, correo, existente) {
@@ -5504,7 +5504,7 @@ async function usGuardar(btn, correo, existente) {
 }
 function usClave(correo) {
   usModal('Cambiar clave', 'La persona entrará con la clave nueva', `<div style="display:flex;gap:6px"><input id="us-cla" class="ap-sel" style="flex:1" autocomplete="new-password" placeholder="Clave nueva (mínimo 8)"><button class="ll-mini" onclick="document.getElementById('us-cla').value=usClaveNueva()">Generar</button></div>
-    <div style="display:flex;gap:8px;margin-top:14px"><button class="ll-btn" style="background:var(--blue)" onclick="usClaveOk(this,'${esc(correo)}')">Cambiar clave</button><button class="ll-mini" onclick="abrirUsuarios()">Volver</button></div>`);
+    <div style="display:flex;gap:8px;margin-top:14px;align-items:center"><button class="ll-btn" style="background:var(--blue);flex:1" onclick="usClaveOk(this,'${esc(correo)}')">Cambiar clave</button><button class="ll-mini" onclick="abrirUsuarios()">Volver</button></div>`);
 }
 async function usClaveOk(btn, correo) { btn.disabled = true; try { const c = document.getElementById('us-cla').value; await usApi('clave', { correo, clave: c }); toast('Clave cambiada'); await abrirUsuarios(); } catch (e) { toast(e.message, 'err'); btn.disabled = false; } }
 async function usQuitar(correo) {
