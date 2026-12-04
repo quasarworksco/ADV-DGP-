@@ -2044,6 +2044,16 @@ html.dark .ach-pie button{color:#f87171}
 html.dark .alv{background:#111a2e}
 html.dark .alv-log li i:not(.pago):not(.alerta):not(.error){background:#6f8cff}
 @media(prefers-reduced-motion:reduce){.alv-orb.on,.alv-orb.on::after,.alv-act li span i,.alv-vivo i,.alv-log li.nuevo,.alv-cnt b.sube{animation:none!important}}
+/* idioma de la factura para el cliente (formulario y ventana de la factura) */
+.doc-idioma-sw,.sa-idioma{display:inline-grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;border-radius:10px;background:var(--off);border:1px solid var(--border)}
+.doc-idioma-sw{display:grid;max-width:260px}
+.doc-idioma-sw button,.sa-idioma button{border:0;background:transparent;border-radius:8px;padding:7px 12px;font:700 12px 'Plus Jakarta Sans',sans-serif;color:var(--text-soft);cursor:pointer;transition:background .16s ease,color .16s ease,box-shadow .16s ease}
+.sa-idioma button{padding:4px 10px;font-size:11px;letter-spacing:0;text-transform:none}
+.doc-idioma-sw button.on,.sa-idioma button.on{background:var(--white);color:var(--black);box-shadow:0 1px 3px rgba(11,20,48,.12);cursor:default}
+.doc-idioma-sw button:focus-visible,.sa-idioma button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+html.dark .doc-idioma-sw button.on,html.dark .sa-idioma button.on{background:#1b2440}
+.doc-idioma-n{font:500 11.5px/1.45 'Plus Jakarta Sans',sans-serif;color:var(--text-soft);margin-top:6px}
+.sa-label-idioma{display:flex;justify-content:space-between;align-items:center;gap:10px}
 /* embudo de ventas */
 .emb-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
 .emb-h .nd-act-f{margin:0}
@@ -3954,6 +3964,14 @@ html.mono #doc-sheet .sheet-total-block.factura-style { background:#111 !importa
           <select id="doc-emisor"></select>
         </div>
         </div>
+        <div class="ff doc-idioma">
+          <label id="doc-idioma-lbl">Idioma para el cliente</label>
+          <div class="doc-idioma-sw" role="radiogroup" aria-labelledby="doc-idioma-lbl">
+            <button type="button" role="radio" data-i="es" class="on" aria-checked="true" onclick="docIdioma('es', true)">Español</button>
+            <button type="button" role="radio" data-i="en" aria-checked="false" onclick="docIdioma('en', true)">English</button>
+          </div>
+          <div class="doc-idioma-n" id="doc-idioma-n">La factura, el correo, el WhatsApp y los recordatorios le llegan en español.</div>
+        </div>
         <div class="ff" id="field-validez" style="display:none;">
           <label>Válida por</label>
           <select id="cot-validez">
@@ -3964,7 +3982,7 @@ html.mono #doc-sheet .sheet-total-block.factura-style { background:#111 !importa
         </div>
         <div class="ff">
           <label>Nombre del cliente</label>
-          <input type="text" id="cli-nom" placeholder="Ej. Juan Pérez" list="clientes-list" oninput="updatePortalHint()">
+          <input type="text" id="cli-nom" placeholder="Ej. Juan Pérez" list="clientes-list" oninput="updatePortalHint();docIdiomaAuto()">
           <div id="cli-portal-hint" class="pt-hint" style="display:none;"></div>
         </div>
         <div class="ff" id="plantillas-wrap" style="margin-top:-8px;">
@@ -9142,6 +9160,7 @@ async function saveDoc() {
     fecha,
     total,
     moneda:     monedaSeleccionada,
+    idioma:     _docIdioma,
     emisor:     document.getElementById('doc-emisor').value,
     metodoPago: document.getElementById('metodo-pago').value || null,
     infoPago:   getInfoPago(),
@@ -9170,6 +9189,7 @@ async function saveDoc() {
       if (alH.combo) Object.assign(docData, { combo: alH.combo, comboTotal: alH.comboTotal, comboParteAliado: alH.comboParteAliado });
     }
     const added = await db.collection('documentos').add(docData);
+    recordarIdiomaCliente(cli, docData.idioma); _docIdiomaManual = false;
     if (docData.type === 'factura') waFacturaAuto(added.id, docData);
     guardarCuentaPago(docData.metodoPago, docData.infoPago);
     if (docData.pagado && docData.hostingAliado) crearHostingAliado(added.id, { ...docData, _fsId: added.id });
@@ -9206,6 +9226,7 @@ async function saveDoc() {
 
 /* ─── Open sheet modal ─── */
 function openSheet(doc) {
+  if (!sheetDocCurrent || sheetDocCurrent._fsId !== doc._fsId) sheetLang = doc.idioma === 'en' ? 'en' : 'es';
   sheetDocCurrent = doc;
   const L = (es, en) => sheetLang === 'en' ? en : es;
 
@@ -9365,7 +9386,8 @@ function openSheet(doc) {
       ${B('parcial', `abrirPagoParcial('${id}')`, I.abono, 'Registrar abono')}
     </div>` : '';
   // 2) Enviar al cliente
-  const enviar = `<div class="sa-label">Enviar al cliente</div><div class="sa-row sa-3">
+  const idiomaDoc = doc.idioma === 'en' ? 'en' : 'es';
+  const enviar = `<div class="sa-label sa-label-idioma"><span>Enviar al cliente</span><span class="sa-idioma" role="radiogroup" aria-label="Idioma en que la recibe el cliente">${[['es', 'Español'], ['en', 'English']].map(([k, t]) => `<button type="button" role="radio" aria-checked="${idiomaDoc === k}" class="${idiomaDoc === k ? 'on' : ''}" ${idiomaDoc === k ? '' : `onclick="idiomaFacturaCliente('${k}')"`}>${t}</button>`).join('')}</span></div><div class="sa-row sa-3">
       ${B('wa', `enviarWhatsApp('${id}')`, I.wa, 'WhatsApp')}
       ${B('email', `abrirCorreo('documentos','${id}')`, I.mail, 'Correo')}
       ${B('link', `copiarLinkFactura('${id}')`, I.link, 'Copiar link')}
@@ -12196,6 +12218,33 @@ function portalParaCliente(nombre) {
   if (!n) return null;
   return portalesList.find(p => p.activo !== false && ptNorm(p.nombre) === n) || null;
 }
+/* ═══ Idioma de la factura / cotización para el cliente (es · en) ═══
+   Se recuerda por cliente: su ficha (clientes.idioma) o, si no, el de su último documento. */
+let _docIdioma = 'es', _docIdiomaManual = false;
+function idiomaCliente(nombre) {
+  const n = ptNorm(nombre || ''); if (!n) return null;
+  const c = (clientesList || []).find(x => ptNorm(clNombre(x)) === n);
+  if (c && (c.idioma === 'en' || c.idioma === 'es')) return c.idioma;
+  const ult = [...Object.values(docsMap || {}), ...(cotizacionesList || [])].filter(d => ptNorm(d.cli || '') === n && (d.idioma === 'en' || d.idioma === 'es'))
+    .sort((a, b) => ((b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)))[0];
+  return ult ? ult.idioma : null;
+}
+function docIdioma(i, manual) {
+  _docIdioma = i === 'en' ? 'en' : 'es'; if (manual) _docIdiomaManual = true;
+  document.querySelectorAll('.doc-idioma-sw button').forEach(b => { const on = b.dataset.i === _docIdioma; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+  const n = document.getElementById('doc-idioma-n');
+  if (n) n.textContent = _docIdioma === 'en' ? 'La factura, el correo, el WhatsApp y los recordatorios le llegan en inglés.' : 'La factura, el correo, el WhatsApp y los recordatorios le llegan en español.';
+}
+function docIdiomaAuto() {
+  if (_docIdiomaManual) return;
+  const i = idiomaCliente(document.getElementById('cli-nom')?.value);
+  docIdioma(i || 'es');
+}
+// Guarda en la ficha del cliente el idioma elegido, para que sus próximas facturas (también las automáticas) salgan igual
+function recordarIdiomaCliente(nombre, idioma) {
+  const c = (clientesList || []).find(x => ptNorm(clNombre(x)) === ptNorm(nombre || ''));
+  if (c && c.idioma !== idioma) { c.idioma = idioma; db.collection('clientes').doc(c._id).update({ idioma }).catch(() => {}); }
+}
 function updatePortalHint() {
   const input = document.getElementById('cli-nom');
   const hint = document.getElementById('cli-portal-hint');
@@ -13087,6 +13136,7 @@ async function guardarCotizacion() {
       fecha:      fmtDate(),
       total:      parseFloat(cart.reduce((a, b) => a + b.t, 0).toFixed(2)),
       moneda:     monedaSeleccionada,
+      idioma:     _docIdioma,
       emisor:     document.getElementById('doc-emisor').value,
       metodoPago: document.getElementById('metodo-pago').value || null,
       infoPago:   getInfoPago(),
@@ -13099,6 +13149,7 @@ async function guardarCotizacion() {
       createdAt:  firebase.firestore.FieldValue.serverTimestamp()
     };
     const added = await db.collection('cotizaciones').add(data);
+    recordarIdiomaCliente(cli, data.idioma); _docIdiomaManual = false;
     if (portalCli) ptRef(portalCli._id).update({ cotizacionIds: firebase.firestore.FieldValue.arrayUnion(added.id) }).catch(() => {});
     guardarCuentaPago(data.metodoPago, data.infoPago);
     // Una cotización no convierte a nadie en cliente: se registra en Clientes cuando se factura
@@ -13132,7 +13183,7 @@ async function convertirCotizacion(id) {
   try {
     const docData = {
       docId: genId('FAC'), type: 'factura', cli: c.cli, ref: c.ref || '—', nota: c.nota || '',
-      fecha: fmtDate(), total: c.total || 0, moneda: c.moneda || 'usd', emisor: EMISOR_FACTURAS,
+      fecha: fmtDate(), total: c.total || 0, moneda: c.moneda || 'usd', idioma: c.idioma || idiomaCliente(c.cli) || 'es', emisor: EMISOR_FACTURAS,
       metodoPago: c.metodoPago || null, infoPago: c.infoPago || {}, contrato: false,
       items: c.items || [], pagado: false, fechaPago: null, cotizacionId: id,
       clienteCorreo: c.clienteCorreo || correoDestinatario(c.cli) || null,
@@ -13981,7 +14032,7 @@ async function facturarSuscripcion(id) {
       metodoPago: null, infoPago: {}, contrato: false,
       items: [{ s: `${susNombre(s)} (${susPeriodoTexto(s)})`, p: precio, c: 1, t: precio }],
       pagado: false, fechaPago: null, suscripcionId: id, periodo: s.proximoPago || todayISO(),
-      clienteCorreo: correoDestinatario(s.cliente) || null,
+      clienteCorreo: correoDestinatario(s.cliente) || null, idioma: idiomaCliente(s.cliente) || 'es',
       createdBy: currentUser ? currentUser.email : 'desconocido',
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     };
@@ -16000,6 +16051,17 @@ function renderPrecioInteligente() {
 function toggleSheetLang() {
   sheetLang = sheetLang === 'es' ? 'en' : 'es';
   if (sheetDocCurrent) openSheet(sheetDocCurrent);
+}
+// El cliente recibe la factura (página, correo, WhatsApp, recordatorios) en el idioma guardado en el documento
+async function idiomaFacturaCliente(i) {
+  const d = sheetDocCurrent; if (!d || !d._fsId) return;
+  try {
+    await db.collection('documentos').doc(d._fsId).update({ idioma: i });
+    d.idioma = i; if (docsMap[d._fsId]) docsMap[d._fsId].idioma = i;
+    recordarIdiomaCliente(d.cli, i);
+    toast(i === 'en' ? 'Listo: el cliente la verá en inglés' : 'Listo: el cliente la verá en español');
+    sheetLang = i; openSheet(d);
+  } catch (e) { toast('No se pudo cambiar el idioma: ' + e.message, 'err'); }
 }
 
 /* ═══════════════════════════════════════════════════════

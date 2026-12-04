@@ -10,7 +10,7 @@ Resume el negocio, los sistemas y la forma de trabajar del dueño, para no tener
 - **DGP Global Group LLC**: agencia digital. Web: https://dgpglobalgroup.com
 - **Dueño:** Paúl Andrés Espina (firma de correos y emisor de facturas).
 - **Clientes:** pequeños negocios latinos y americanos en EE. UU., sobre todo Florida (Miami) y Texas (Houston, Dallas). El equipo trabaja también desde Venezuela, así que el panel usa horas de Texas, Miami y Caracas.
-- **Idiomas:** español e inglés. Los correos, facturas y cotizaciones salen en el idioma del cliente.
+- **Idiomas:** español e inglés. Al crear una factura o cotización se elige el idioma del cliente (Español / English). Queda guardado en su ficha, y la página de la factura, el correo, el WhatsApp, los recibos y los recordatorios le llegan en ese idioma.
 - **Contacto público:** WhatsApp +1 (239) 823-1738 · llamadas +1 (945) 302-2923 · info@dgpglobalgroup.com · 8431 NW 7th Ave, Miami, FL 33150.
 - **Reseñas en Google:** https://g.page/r/CbcyuFX7hqvuEAI/review
 

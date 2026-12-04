@@ -1136,6 +1136,14 @@ async function tareaDiaria(env) {
     return c?.correo || p?.correo || d?.clienteCorreo || null;
   };
   const wa = (nombre, texto) => `https://wa.me/${telDe(nombre)}?text=${encodeURIComponent(texto)}`;
+  // Idioma del cliente: el de su ficha o, si no, el de su último documento (para que sus facturas automáticas salgan igual)
+  const idiomaDe = nombre => {
+    const n = normNombre(nombre);
+    const c = clientes.find(x => normNombre([x.nombre, x.apellido].filter(Boolean).join(' ')) === n);
+    if (c && (c.idioma === 'en' || c.idioma === 'es')) return c.idioma;
+    const d = docs.filter(x => normNombre(x.cli) === n && (x.idioma === 'en' || x.idioma === 'es')).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0];
+    return d ? d.idioma : 'es';
+  };
   const linkFac = id => `${SITIO}/factura-publica.html?id=${id}`;
 
   // 1) Facturas automáticas de suscripciones
@@ -1157,7 +1165,7 @@ async function tareaDiaria(env) {
       items: [{ s: `${nombre} (${periodoTxt})`, p: precio, c: 1, t: precio }],
       pagado: false, fechaPago: null, suscripcionId: s._id, periodo: s.proximoPago,
       clienteCorreo: s.aliadoId ? ((aliadosL.find(a => a._id === s.aliadoId) || {}).correo || null) : correoDe(s.cliente),
-      portalCodigo: s.portalCodigo || null, createdBy: 'bot', createdAt: new Date(),
+      portalCodigo: s.portalCodigo || null, createdBy: 'bot', createdAt: new Date(), idioma: idiomaDe(s.cliente),
       ...(s.aliadoId ? { aliadoId: s.aliadoId, aliado: s.aliado || '' } : {})
     };
     const id = await fsCreate(env, 'documentos', docData, token);
@@ -3923,7 +3931,7 @@ async function botRecordatorioManual(env, token, fsId) {
   const datos = { clientes: await fsList(env, 'clientes', token).catch(() => []), portales: await fsList(env, 'portal', token).catch(() => []), docs: [] };
   const correo = doc.clienteCorreo || correoCliente(datos, doc.cli);
   if (!correo) return { aviso: 'No tengo su correo' };
-  const ok = await enviarCorreoBot(env, correo, `Recordatorio: factura ${doc.docId || ''} · DGP Global Group`, correoCobranzaHTML(doc, fsId, 1), textoCobranza(doc, fsId, 1), { c: 'documentos', id: fsId });
+  const ok = await enviarCorreoBot(env, correo, doc.idioma === 'en' ? `Reminder: invoice ${doc.docId || ''} · DGP Global Group` : `Recordatorio: factura ${doc.docId || ''} · DGP Global Group`, correoCobranzaHTML(doc, fsId, 1), textoCobranza(doc, fsId, 1), { c: 'documentos', id: fsId });
   if (!ok) return { aviso: 'No se pudo enviar el correo' };
   await fsUpdate(env, `documentos/${fsId}`, { cobranza: { ...(doc.cobranza || {}), manualAt: new Date().toISOString() } }, ['cobranza'], token).catch(() => {});
   return { aviso: 'Recordatorio enviado ✉️', html: `✉️ Listo, le envié el recordatorio a <b>${escHtml(doc.cli || '')}</b> (${escHtml(correo)}). ¡Ojalá pague pronto! 💪` };
@@ -5571,26 +5579,45 @@ const ETAPAS_COBRO = [
   { n: 3, desde: 15, hasta: 45 }   // 3 = aviso a ti para llamar
 ];
 function textoCobranza(doc, fsId, etapa, dias) {
-  const nombre = String(doc._para || doc.cli || '').split(' ')[0] || 'hola';
+  const en = doc.idioma === 'en';
+  const nombre = String(doc._para || doc.cli || '').split(' ')[0] || (en ? 'there' : 'hola');
   const link = `${SITIO}/factura-publica.html?id=${fsId}`;
   const ref = `${doc.docId || ''}${doc._final ? ` (${doc._final})` : ''}`;
+  if (en) return etapa === 2
+    ? `Hi ${nombre}, invoice ${ref} for ${dinero(saldoDoc(doc))} is still pending after ${dias} days: ${link}\n\nIf you already paid, upload your receipt at the link or reply to this email so we can record it. Thank you!`
+    : `Hi ${nombre}, this is DGP Global Group. Invoice ${ref} for ${dinero(saldoDoc(doc))} is pending: ${link}\n\nAt the link you can see the payment methods and upload your receipt. If you already paid, please send us the receipt. Thank you!`;
   return etapa === 2
     ? `Hola ${nombre}, seguimos con pendiente la factura ${ref} por ${dinero(saldoDoc(doc))} desde hace ${dias} días: ${link}\n\nSi ya realizaste el pago, sube tu comprobante en el enlace o respóndenos este correo para registrarlo. ¡Gracias!`
     : `Hola ${nombre}, te escribimos de DGP Global Group. Tienes pendiente la factura ${ref} por ${dinero(saldoDoc(doc))}: ${link}\n\nDesde el enlace ves los métodos de pago y puedes subir tu comprobante. Si ya pagaste, envíanos el comprobante. ¡Gracias!`;
 }
 function correoCobranzaHTML(doc, fsId, etapa, dias) {
-  const nombre = String(doc._para || doc.cli || '').split(' ')[0] || 'hola';
+  const en = doc.idioma === 'en';
+  const nombre = String(doc._para || doc.cli || '').split(' ')[0] || (en ? 'there' : 'hola');
   const saldo = dinero(saldoDoc(doc)), ref = `${doc.docId || ''}${doc._final ? ` (${doc._final})` : ''}`;
+  const link = `${SITIO}/factura-publica.html?id=${fsId}`;
+  if (en) return correoBotHTML(etapa === 2 ? {
+    icono: 'factura', titulo: `Hi, ${nombre}`,
+    texto: `Invoice ${ref} for ${saldo} is still pending after ${dias} days. If you already paid, upload your receipt at the link or reply to this email so we can record it.`,
+    boton: 'View my invoice', link, nota: 'Thank you!'
+  } : {
+    icono: 'factura', titulo: `Hi, ${nombre}`,
+    texto: `This is DGP Global Group. Invoice ${ref} for ${saldo} is pending. Use the button to see the payment methods and upload your receipt.`,
+    boton: 'View and pay invoice', link, nota: 'If you already paid, please send us the receipt. Thank you!'
+  });
   return correoBotHTML(etapa === 2 ? {
     icono: 'factura', titulo: `Hola, ${nombre}`,
     texto: `Seguimos con pendiente la factura ${ref} por ${saldo} desde hace ${dias} días. Si ya realizaste el pago, sube tu comprobante en el enlace o responde este correo para registrarlo.`,
-    boton: 'Ver mi factura', link: `${SITIO}/factura-publica.html?id=${fsId}`, nota: '¡Gracias!'
+    boton: 'Ver mi factura', link, nota: '¡Gracias!'
   } : {
     icono: 'factura', titulo: `Hola, ${nombre}`,
     texto: `Te escribimos de DGP Global Group. Tienes pendiente la factura ${ref} por ${saldo}. Desde el botón ves los métodos de pago y puedes subir tu comprobante.`,
-    boton: 'Ver y pagar factura', link: `${SITIO}/factura-publica.html?id=${fsId}`, nota: 'Si ya pagaste, envíanos el comprobante. ¡Gracias!'
+    boton: 'Ver y pagar factura', link, nota: 'Si ya pagaste, envíanos el comprobante. ¡Gracias!'
   });
 }
+// Asunto del correo de cobro en el idioma de la factura
+const asuntoCobranza = (d, etapa, dias) => d.idioma === 'en'
+  ? (etapa === 2 ? `Invoice ${d.docId || ''} pending for ${dias} days` : `Pending invoice ${d.docId || ''} · DGP Global Group`)
+  : (etapa === 2 ? `Factura ${d.docId || ''} pendiente desde hace ${dias} días` : `Factura pendiente ${d.docId || ''} · DGP Global Group`);
 async function cobradorAmable(env, token, docs, correoDe, telDe, waActivo) {
   // Por correo, solo a quien no tiene WhatsApp: desde los 7 días y cada 7 días; nunca si pagó algo en los últimos 7 días
   const hoy = hoyVE(); let aliadosC = null;
@@ -5618,7 +5645,7 @@ async function cobradorAmable(env, token, docs, correoDe, telDe, waActivo) {
     if (!correo || enviados.length >= 15) { if (c.e3) await fsUpdate(env, `documentos/${d._id}`, { cobranza: c }, ['cobranza'], token).catch(() => {}); continue; }
     const para = al ? { ...d, _para: al.nombre, _final: d.clienteFinal || d.cli } : d;
     const etapa = n === 1 ? 1 : 2;
-    const ok = await enviarCorreoBot(env, correo, etapa === 2 ? `Factura ${d.docId || ''} pendiente desde hace ${dias} días` : `Factura pendiente ${d.docId || ''} · DGP Global Group`,
+    const ok = await enviarCorreoBot(env, correo, asuntoCobranza(d, etapa, dias),
       correoCobranzaHTML(para, d._id, etapa, dias), textoCobranza(para, d._id, etapa, dias), { c: 'documentos', id: d._id });
     if (ok) {
       await fsUpdate(env, `documentos/${d._id}`, { cobranza: { ...c, ultimo: new Date().toISOString(), n } }, ['cobranza'], token).catch(() => {});
