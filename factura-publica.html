@@ -529,8 +529,8 @@
         <div style="margin:0 32px 20px;padding:14px 18px;background:#f0fdf4;border:1.5px solid rgba(5,150,105,0.25);border-radius:14px;display:flex;align-items:center;gap:10px;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#059669" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
           <div>
-            <div style="font-size:12px;font-weight:600;color:#059669;">Contrato firmado</div>
-            <div style="font-size:10px;color:#64748b;margin-top:1px;">Firmado por: ${esc(doc.contratoFirmadoPor || '—')}</div>
+            <div style="font-size:12px;font-weight:600;color:#059669;">${L('Contrato firmado', 'Contract signed')}</div>
+            <div style="font-size:10px;color:#64748b;margin-top:1px;">${L('Firmado por', 'Signed by')}: ${esc(doc.contratoFirmadoPor || '—')}</div>
           </div>
         </div>`;
     }
@@ -542,31 +542,35 @@
         <div style="background:${bgAccent};border:1.5px solid ${borderAccent};border-radius:14px;overflow:hidden;">
           <div style="padding:14px 18px;border-bottom:1px solid ${borderAccent};display:flex;align-items:center;gap:8px;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            <span style="font-size:9px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${color};">Contrato de Servicio</span>
+            <span style="font-size:9px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:${color};">${L('Contrato de Servicio', 'Service Agreement')}</span>
           </div>
           <div style="padding:16px 18px;">
-            <p style="font-size:11px;color:#475569;line-height:1.7;margin-bottom:12px;">Este documento establece el acuerdo entre el cliente y <strong>${brand}</strong> por los siguientes servicios:</p>
+            <p style="font-size:11px;color:#475569;line-height:1.7;margin-bottom:12px;">${L('Este documento establece el acuerdo entre el cliente y', 'This document sets out the agreement between the client and')} <strong>${brand}</strong> ${L('por los siguientes servicios:', 'for the following services:')}</p>
             <div style="margin-bottom:14px;">${items}</div>
-            <div style="display:flex;justify-content:space-between;padding:8px 0;font-size:12px;font-weight:700;"><span style="color:#0a0f1e;">Total acordado</span><span style="color:${color};">$${(doc.total||0).toFixed(2)}</span></div>
+            <div style="display:flex;justify-content:space-between;padding:8px 0;font-size:12px;font-weight:700;"><span style="color:#0a0f1e;">${L('Total acordado', 'Agreed total')}</span><span style="color:${color};">$${(doc.total||0).toFixed(2)}</span></div>
             <div style="background:white;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin:14px 0;font-size:10px;color:#64748b;line-height:1.8;">
-              <strong style="display:block;margin-bottom:4px;color:#0a0f1e;">Términos del acuerdo:</strong>
-              • El cliente acepta el servicio y los montos descritos.<br>
+              <strong style="display:block;margin-bottom:4px;color:#0a0f1e;">${L('Términos del acuerdo:', 'Terms of the agreement:')}</strong>
+              ${L(`• El cliente acepta el servicio y los montos descritos.<br>
               • El pago se realiza: 60% al inicio + 40% al entregar (excepto publicidad masiva: 100% prepago).<br>
               • Los seguidores incluyen garantía de por vida con refill gratuito si bajan.<br>
               • Los sitios web incluyen soporte post-entrega para ajustes menores.<br>
-              • ${brand} se compromete a entregar el servicio en los tiempos acordados.
+              • ${brand} se compromete a entregar el servicio en los tiempos acordados.`, `• The client accepts the service and the amounts described.<br>
+              • Payment terms: 60% upfront + 40% on delivery (except mass advertising: 100% prepaid).<br>
+              • Followers include a lifetime guarantee with a free refill if they drop.<br>
+              • Websites include post-delivery support for minor adjustments.<br>
+              • ${brand} commits to delivering the service within the agreed timeframes.`)}
             </div>
             <div style="margin-bottom:8px;">
-              <label style="font-size:11px;font-weight:600;color:#475569;display:block;margin-bottom:5px;">Tu nombre completo (firma digital) <span style="color:#ef4444;">*</span></label>
-              <input id="contrato-nombre" type="text" placeholder="Escribe tu nombre completo" style="width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:12px;font-family:'IBM Plex Sans',sans-serif;box-sizing:border-box;outline:none;" onfocus="this.style.borderColor='${color}'" onblur="this.style.borderColor='#e2e8f0'">
+              <label style="font-size:11px;font-weight:600;color:#475569;display:block;margin-bottom:5px;">${L('Tu nombre completo (firma digital)', 'Your full name (digital signature)')} <span style="color:#ef4444;">*</span></label>
+              <input id="contrato-nombre" type="text" placeholder="${L('Escribe tu nombre completo', 'Type your full name')}" style="width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:12px;font-family:'IBM Plex Sans',sans-serif;box-sizing:border-box;outline:none;" onfocus="this.style.borderColor='${color}'" onblur="this.style.borderColor='#e2e8f0'">
             </div>
             <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin-bottom:14px;">
               <input type="checkbox" id="contrato-check" style="width:15px;height:15px;accent-color:${color};margin-top:1px;flex-shrink:0;">
-              <span style="font-size:11px;color:#475569;line-height:1.6;">He leído y acepto los términos de este contrato de servicio con ${brand}.</span>
+              <span style="font-size:11px;color:#475569;line-height:1.6;">${L('He leído y acepto los términos de este contrato de servicio con', 'I have read and accept the terms of this service agreement with')} ${brand}.</span>
             </label>
             <button onclick="firmarContrato('${fsId}')" style="width:100%;padding:12px;background:${color};color:white;border:none;border-radius:10px;font-family:'IBM Plex Sans',sans-serif;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-              Firmar contrato
+              ${L('Firmar contrato', 'Sign agreement')}
             </button>
             <div id="contrato-err" style="display:none;color:#ef4444;font-size:11px;text-align:center;margin-top:8px;"></div>
           </div>
@@ -578,8 +582,8 @@
     const nombre = document.getElementById('contrato-nombre')?.value.trim();
     const check  = document.getElementById('contrato-check')?.checked;
     const errEl  = document.getElementById('contrato-err');
-    if (!nombre) { errEl.style.display='block'; errEl.textContent='Escribe tu nombre completo para firmar.'; return; }
-    if (!check)  { errEl.style.display='block'; errEl.textContent='Debes aceptar los términos para continuar.'; return; }
+    if (!nombre) { errEl.style.display='block'; errEl.textContent=L('Escribe tu nombre completo para firmar.', 'Type your full name to sign.'); return; }
+    if (!check)  { errEl.style.display='block'; errEl.textContent=L('Debes aceptar los términos para continuar.', 'You must accept the terms to continue.'); return; }
     errEl.style.display = 'none';
     try {
       await db.collection('documentos').doc(fsId).update({
@@ -590,13 +594,13 @@
       try { await aviso('documentos', fsId, `✍️ CONTRATO FIRMADO\n\n👤 ${_currentDoc?.cli || nombre}\n🧾 ${_currentDoc?.docId || fsId}\nFirmó: ${nombre}`); } catch (e) {}
       location.reload();
     } catch(e) {
-      errEl.style.display='block'; errEl.textContent='Error al guardar la firma. Intenta de nuevo.';
+      errEl.style.display='block'; errEl.textContent=L('Error al guardar la firma. Intenta de nuevo.', 'Could not save the signature. Please try again.');
     }
   }
 
   function renderPago(doc) {
     if (!doc.metodoPago) return '';
-    const label  = METODO_LABELS[doc.metodoPago] || doc.metodoPago;
+    const label  = (EN && { transferencia: 'Bank transfer (USD)', bolivares: 'Pago Móvil (Venezuela)' }[doc.metodoPago]) || METODO_LABELS[doc.metodoPago] || doc.metodoPago;
     const info   = doc.infoPago || {};
     const moneda = doc.moneda === 'eur' ? '€' : '$';
     const filas  = Object.entries(info).filter(([,v]) => v).map(([k, v]) => `
@@ -946,7 +950,7 @@
       <div class="pub-nota"><strong>${L('Instrucciones de pago:', 'Payment instructions:')}</strong><br>${esc(doc.nota)}</div>` : '';
 
     const waText = encodeURIComponent(
-      `Hola, aquí está tu ${docTitle.toLowerCase()} de DGP Global Group:\n${window.location.href}`
+      L(`Hola, aquí está tu ${docTitle.toLowerCase()} de DGP Global Group:\n${window.location.href}`, `Hi, here is your ${docTitle.toLowerCase()} from DGP Global Group:\n${window.location.href}`)
     );
 
     card.innerHTML = `
@@ -991,6 +995,9 @@
       </div>
       ${!isRecibo ? renderContrato(doc, doc._fsId) : ''}
       ${!isRecibo && (!doc.contrato || doc.contratoFirmado) ? renderPago(doc) : ''}
+      ${!isRecibo && doc.contrato && !doc.contratoFirmado && doc.metodoPago ? `<div style="margin:0 32px 20px;padding:14px 18px;border:1.5px dashed #cbd5e1;border-radius:14px;display:flex;align-items:center;gap:10px;color:#475569;font-size:12px;line-height:1.5;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+        <span>${L('Los datos de pago aparecen aquí apenas firmes el contrato.', 'Payment details will appear here as soon as you sign the agreement.')}</span></div>` : ''}
       ${!isRecibo && (!doc.contrato || doc.contratoFirmado) ? renderComprobante(doc, doc._fsId) : ''}
       ${renderBrief(doc, doc._fsId)}
       <div class="pub-actions">
