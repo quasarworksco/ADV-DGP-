@@ -4758,6 +4758,14 @@ html.mono #doc-sheet .sheet-total-block.factura-style { background:#111 !importa
         <label>Nombre del cliente</label>
         <input type="text" id="edit-cli" placeholder="Nombre cliente" list="clientes-list">
       </div>
+      <div class="ff">
+        <label id="edit-idioma-lbl">Idioma para el cliente</label>
+        <div class="doc-idioma-sw" id="edit-idioma" role="radiogroup" aria-labelledby="edit-idioma-lbl">
+          <button type="button" role="radio" data-i="es" onclick="editIdioma('es')">Español</button>
+          <button type="button" role="radio" data-i="en" onclick="editIdioma('en')">English</button>
+        </div>
+        <div class="doc-idioma-n">La página de la factura, el correo, el WhatsApp, los recibos y los recordatorios le llegan en este idioma.</div>
+      </div>
       <div class="ff" id="edit-mp-wrap">
         <label>Método de pago (lo que ve el cliente)</label>
         <select id="edit-mp" onchange="onEditMetodoChange()">
@@ -10013,6 +10021,7 @@ function openEditModal(fsId) {
   document.getElementById('edit-cli').value  = doc.cli  || '';
   document.getElementById('edit-ref').value  = doc.ref !== '—' ? (doc.ref || '') : '';
   document.getElementById('edit-nota').value = doc.nota || '';
+  editIdioma(doc.idioma === 'en' ? 'en' : 'es');
 
   const showNota = (doc.type === 'factura');
   document.getElementById('edit-field-nota').style.display = showNota ? 'block' : 'none';
@@ -10068,6 +10077,11 @@ function editAddItem() {
   document.getElementById('edit-srv-can').value = '1';
 }
 
+let _editIdioma = 'es';
+function editIdioma(i) {
+  _editIdioma = i === 'en' ? 'en' : 'es';
+  document.querySelectorAll('#edit-idioma button').forEach(b => { const on = b.dataset.i === _editIdioma; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+}
 async function saveEditDoc() {
   const cli  = document.getElementById('edit-cli').value.trim();
   const ref  = document.getElementById('edit-ref').value.trim() || '—';
@@ -10093,7 +10107,9 @@ async function saveEditDoc() {
     pagado: type === 'recibo' ? true : (doc.pagado || false),
     metodoPago: document.getElementById('edit-mp').value || null,
     infoPago: getEditInfoPago(),
+    idioma: _editIdioma,
   };
+  const cambioIdioma = (doc.idioma === 'en' ? 'en' : 'es') !== _editIdioma;
   const cambioPago = (doc.metodoPago || null) !== updates.metodoPago || cpKey(updates.metodoPago || '', updates.infoPago) !== cpKey(doc.metodoPago || '', doc.infoPago || {});
 
   /* Update docId prefix if type changed */
@@ -10108,9 +10124,10 @@ async function saveEditDoc() {
     // Si ahora está a nombre de un aliado registrado (y no tenía uno), se le asigna
     if (!docsMap[editFsId]?.aliadoId) { const alFac = await aliadoParaFactura(cli); if (alFac) { updates.aliadoId = alFac._id; updates.aliado = alFac.nombre; } }
     await db.collection('documentos').doc(editFsId).update(updates);
+    if (cambioIdioma) recordarIdiomaCliente(cli, _editIdioma);
     logActividad('Documento editado', docsMap[editFsId]?.docId || editFsId);
     if (cambioPago && updates.metodoPago) guardarCuentaPago(updates.metodoPago, updates.infoPago);
-    toast(cambioPago ? 'Factura actualizada con los nuevos datos de pago ✅' : 'Documento actualizado ✅');
+    toast(cambioPago ? 'Factura actualizada con los nuevos datos de pago ✅' : cambioIdioma ? (_editIdioma === 'en' ? 'Listo: el cliente la verá en inglés ✅' : 'Listo: el cliente la verá en español ✅') : 'Documento actualizado ✅');
     closeEditModal();
   } catch(err) {
     toast('Error al guardar cambios.', 'err');
