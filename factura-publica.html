@@ -516,6 +516,23 @@
     nombre:'Beneficiario', pais:'País / Ciudad'
   };
 
+  /* Términos del contrato: solo los que aplican a los servicios de esta factura */
+  function terminosContrato(doc, brand) {
+    const s = detectServicios(doc.items);
+    // Publicidad masiva (anuncios o envíos masivos por WhatsApp): 100% prepago. Todo lo demás: 60% / 40%.
+    const esMasivo = x => /\bads\b|publicidad|pauta|campa[ñn]a|whatsapp|masiv/.test(String(x.s || '').toLowerCase());
+    const masivo = (doc.items || []).some(esMasivo);
+    const proyecto = (doc.items || []).some(x => !esMasivo(x));
+    const L2 = [L('El cliente acepta el servicio y los montos descritos.', 'The client accepts the service and the amounts described.')];
+    if (proyecto && masivo) L2.push(L('El pago se realiza: 60% al inicio + 40% al entregar (excepto publicidad masiva: 100% prepago).', 'Payment terms: 60% upfront + 40% on delivery (except mass advertising: 100% prepaid).'));
+    else if (proyecto) L2.push(L('El pago se realiza: 60% al inicio + 40% al entregar.', 'Payment terms: 60% upfront + 40% on delivery.'));
+    else if (masivo) L2.push(L('La publicidad masiva se paga 100% por adelantado.', 'Mass advertising is 100% prepaid.'));
+    if (s.seguidores) L2.push(L('Los seguidores incluyen garantía de por vida con refill gratuito si bajan.', 'Followers include a lifetime guarantee with a free refill if they drop.'));
+    if (s.web) L2.push(L('Los sitios web incluyen soporte post-entrega para ajustes menores.', 'Websites include post-delivery support for minor adjustments.'));
+    L2.push(L(`${brand} se compromete a entregar el servicio en los tiempos acordados.`, `${brand} commits to delivering the service within the agreed timeframes.`));
+    return L2.map(x => '• ' + x).join('<br>\n              ');
+  }
+
   /* ── Contrato digital ── */
   function renderContrato(doc, fsId) {
     if (!doc.contrato) return '';
@@ -535,6 +552,7 @@
         </div>`;
     }
 
+    const terminos = terminosContrato(doc, brand);
     const items = (doc.items || []).map(i => `<div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f1f5f9;font-size:11px;"><span style="color:#475569;">${esc(i.s)}</span><span style="font-weight:600;color:#0a0f1e;">$${(i.t||0).toFixed(2)}</span></div>`).join('');
 
     return `
@@ -550,15 +568,7 @@
             <div style="display:flex;justify-content:space-between;padding:8px 0;font-size:12px;font-weight:700;"><span style="color:#0a0f1e;">${L('Total acordado', 'Agreed total')}</span><span style="color:${color};">$${(doc.total||0).toFixed(2)}</span></div>
             <div style="background:white;border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin:14px 0;font-size:10px;color:#64748b;line-height:1.8;">
               <strong style="display:block;margin-bottom:4px;color:#0a0f1e;">${L('Términos del acuerdo:', 'Terms of the agreement:')}</strong>
-              ${L(`• El cliente acepta el servicio y los montos descritos.<br>
-              • El pago se realiza: 60% al inicio + 40% al entregar (excepto publicidad masiva: 100% prepago).<br>
-              • Los seguidores incluyen garantía de por vida con refill gratuito si bajan.<br>
-              • Los sitios web incluyen soporte post-entrega para ajustes menores.<br>
-              • ${brand} se compromete a entregar el servicio en los tiempos acordados.`, `• The client accepts the service and the amounts described.<br>
-              • Payment terms: 60% upfront + 40% on delivery (except mass advertising: 100% prepaid).<br>
-              • Followers include a lifetime guarantee with a free refill if they drop.<br>
-              • Websites include post-delivery support for minor adjustments.<br>
-              • ${brand} commits to delivering the service within the agreed timeframes.`)}
+              ${terminos}
             </div>
             <div style="margin-bottom:8px;">
               <label style="font-size:11px;font-weight:600;color:#475569;display:block;margin-bottom:5px;">${L('Tu nombre completo (firma digital)', 'Your full name (digital signature)')} <span style="color:#ef4444;">*</span></label>
@@ -591,8 +601,14 @@
         contratoFirmadoPor: nombre,
         contratoFechaFirma: firebase.firestore.FieldValue.serverTimestamp()
       });
+      if (_currentDoc) {
+        Object.assign(_currentDoc, { contratoFirmado: true, contratoFirmadoPor: nombre });
+        const card = document.getElementById('pub-card');
+        renderFactura(card, _currentDoc);
+        setTimeout(() => (document.querySelector('.pub-pago') || document.querySelector('.pub-pago-metodo'))?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
+      }
       try { await aviso('documentos', fsId, `✍️ CONTRATO FIRMADO\n\n👤 ${_currentDoc?.cli || nombre}\n🧾 ${_currentDoc?.docId || fsId}\nFirmó: ${nombre}`); } catch (e) {}
-      location.reload();
+      if (!_currentDoc) location.reload();
     } catch(e) {
       errEl.style.display='block'; errEl.textContent=L('Error al guardar la firma. Intenta de nuevo.', 'Could not save the signature. Please try again.');
     }
