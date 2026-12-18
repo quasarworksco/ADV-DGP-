@@ -6998,6 +6998,7 @@ async function llAudio(id, sid) {
 // Archivos en /contenido/<tipo>/<AAAA-MM>/ — para agregar uno nuevo basta con sumarlo a esta lista
 const CD_TIPOS = {
   carrusel: { nombre: 'Carruseles ES + EN',  carpeta: 'carruseles', ratio: '4/5',  fmt: 'Carrusel 4:5 · ES + EN' },
+  reel:     { nombre: 'Reels por tipo de negocio', carpeta: 'reels', ratio: '9/16', fmt: 'Reel 9:16 · MP4' },
   video:    { nombre: 'Videos',              carpeta: 'videos',    ratio: '9/16', fmt: 'Video 9:16 · MP4' },
   historia: { nombre: 'Historias 9:16',      carpeta: 'historias', ratio: '9/16', fmt: 'Historia 9:16 · JPG' },
   post:     { nombre: 'Publicaciones 1:1',   carpeta: 'posts',     ratio: '1/1',  fmt: 'Post 1:1 · JPG' },
@@ -7011,7 +7012,32 @@ const _cdTx = {
   porta: 'Más de 50 proyectos entregados en EE. UU. Negocios reales con webs que venden. ¿El tuyo es el siguiente? Mira nuestro trabajo en dgpglobalgroup.com',
   chat: '¿Hablamos? Escríbenos por Messenger o WhatsApp y te contamos cómo dejar tu página web lista en 48 horas. Respondemos en minutos.'
 };
+// Videos: los de 'video' y los reels por tipo de negocio
+const _cdEsVideo = c => c.tipo === 'video' || c.tipo === 'reel';
 const CONTENIDO = [
+  // Reels por tipo de negocio (videos-dgp): 9:16 para Reels, TikTok e Historias, voz Jorge (es-MX)
+  { tipo: 'reel', fecha: '2026-12-18', lang: 'es', titulo: 'Tu negocio merece una web que venda', dur: '27 s', archivo: 'reel-00-general.mp4', poster: 'reel-00-general.jpg',
+    texto: "¿Tu negocio todavía no tiene página web? 🔎 Tus clientes te buscan en Google y encuentran a tu competencia. Te hacemos una página profesional, pensada para celular, en español e inglés y con botón de WhatsApp. Lista en 48 horas, desde $280 pago único.\n👉 Escríbenos por DM o al WhatsApp +1 (239) 823-1738\ndgpglobalgroup.com\n\n#PaginaWeb #NegociosHispanos #DiseñoWeb #Emprendedores #Florida #Texas" },
+  { tipo: 'reel', fecha: '2026-12-18', lang: 'es', titulo: 'Compañías de limpieza', dur: '25 s', archivo: 'reel-01-limpieza.mp4', poster: 'reel-01-limpieza.jpg',
+    texto: "🧽 Cuando alguien busca \"limpieza cerca de mí\", contrata al que le da confianza más rápido. Tu página con fotos de antes y después, zonas de servicio, reseñas y botón para pedir cotización por WhatsApp.\n👉 Escríbenos por DM o al WhatsApp +1 (239) 823-1738\ndgpglobalgroup.com\n\n#Limpieza #CleaningBusiness #PaginaWeb #NegociosHispanos #Florida #Texas" },
+  { tipo: 'reel', fecha: '2026-12-18', lang: 'es', titulo: 'Construcción y remodelación', dur: '28 s', archivo: 'reel-02-construccion.mp4', poster: 'reel-02-construccion.jpg',
+    texto: "🔨 Una remodelación cuesta miles de dólares. Antes de llamarte, tu cliente quiere ver tus obras y saber que eres serio. Tu página con proyectos terminados, licencia y seguro a la vista, y formulario de presupuesto.\n👉 Escríbenos por DM o al WhatsApp +1 (239) 823-1738\ndgpglobalgroup.com\n\n#Construccion #Remodelacion #Contratistas #PaginaWeb #NegociosHispanos" },
+  { tipo: 'reel', fecha: '2026-12-18', lang: 'es', titulo: 'Servicios del hogar', dur: '30 s', archivo: 'reel-03-servicios-del-hogar.mp4', poster: 'reel-03-servicios-del-hogar.jpg',
+    texto: "🛠️ Se dañó el aire, el refrigerador o la tubería, y la gente llama al primero que inspira confianza. ¿Ese eres tú? Página rápida con botón de llamada y WhatsApp siempre visible, citas en línea y tus zonas de servicio.\n👉 Escríbenos por DM o al WhatsApp +1 (239) 823-1738\ndgpglobalgroup.com\n\n#AireAcondicionado #Plomeria #Handyman #PaginaWeb #NegociosHispanos" },
+  { tipo: 'reel', fecha: '2026-12-18', lang: 'es', titulo: 'Tiendas en línea', dur: '30 s', archivo: 'reel-04-tiendas-online.mp4', poster: 'reel-04-tiendas-online.jpg',
+    texto: "🛒 Un catálogo bonito no basta. Tu tienda tiene que cargar rápido en el celular y hacer fácil comprar: categorías, fotos y precios claros, pedidos por carrito o por WhatsApp y productos listos para Google. Vendiendo 24/7.\n👉 Escríbenos por DM o al WhatsApp +1 (239) 823-1738\ndgpglobalgroup.com\n\n#TiendaOnline #Ecommerce #Emprendedores #PaginaWeb #NegociosHispanos" },
+  { tipo: 'reel', fecha: '2026-12-18', lang: 'es', titulo: 'Servicios profesionales', dur: '31 s', archivo: 'reel-05-servicios-profesionales.mp4', poster: 'reel-05-servicios-profesionales.jpg',
+    texto: "💼 Contadores, gestores de LLC, agentes de seguros, notarios: tus clientes te confían su dinero y sus trámites. Tu página tiene que transmitir seriedad desde el primer vistazo, en español e inglés y con citas en línea.\n👉 Escríbenos por DM o al WhatsApp +1 (239) 823-1738\ndgpglobalgroup.com\n\n#Contadores #Taxes #Seguros #Notario #PaginaWeb #NegociosHispanos" },
+  { tipo: 'reel', fecha: '2026-12-18', lang: 'es', titulo: 'Escuelas y cursos', dur: '28 s', archivo: 'reel-06-escuelas-y-cursos.mp4', poster: 'reel-06-escuelas-y-cursos.jpg',
+    texto: "🎓 Tus futuros alumnos quieren saber tres cosas: qué aprenden, cuánto cuesta y cuándo empiezan. Tu página con temario y certificación, paquetes lado a lado e inscripción por WhatsApp.\n👉 Escríbenos por DM o al WhatsApp +1 (239) 823-1738\ndgpglobalgroup.com\n\n#Escuelas #Cursos #Academia #PaginaWeb #NegociosHispanos" },
+  { tipo: 'reel', fecha: '2026-12-18', lang: 'es', titulo: 'Talleres mecánicos', dur: '28 s', archivo: 'reel-07-talleres-mecanicos.mp4', poster: 'reel-07-talleres-mecanicos.jpg',
+    texto: "🚗 Cuando el carro falla, la gente busca \"mecánico cerca de mí\" y quiere un botón de WhatsApp, no formularios largos. Tu página con servicios, ubicación, reseñas y presupuesto antes de reparar.\n👉 Escríbenos por DM o al WhatsApp +1 (239) 823-1738\ndgpglobalgroup.com\n\n#Mecanico #TallerMecanico #AutoRepair #PaginaWeb #NegociosHispanos" },
+  { tipo: 'reel', fecha: '2026-12-18', lang: 'es', titulo: 'Restaurantes', dur: '27 s', archivo: 'reel-08-restaurantes.mp4', poster: 'reel-08-restaurantes.jpg',
+    texto: "🌮 La gente decide dónde comer en el celular, en menos de un minuto. Si no encuentra tu menú, se va a otro lado. Tu página con menú y precios, pedidos por WhatsApp, ubicación, horario y fotos que dan hambre. Desde $280.\n👉 Escríbenos por DM o al WhatsApp +1 (239) 823-1738\ndgpglobalgroup.com\n\n#Restaurantes #FoodTruck #ComidaMexicana #PaginaWeb #NegociosHispanos" },
+  { tipo: 'reel', fecha: '2026-12-18', lang: 'es', titulo: 'Salones y barberías', dur: '29 s', archivo: 'reel-09-salones-y-barberias.mp4', poster: 'reel-09-salones-y-barberias.jpg',
+    texto: "💈 Tus clientes eligen por las fotos y las reseñas. Galería de cortes, color y uñas, servicios con precio, reseñas de Google y botón para agendar por WhatsApp, para que no pierdas citas mientras atiendes. Desde $280.\n👉 Escríbenos por DM o al WhatsApp +1 (239) 823-1738\ndgpglobalgroup.com\n\n#Barberia #SalonDeBelleza #Uñas #PaginaWeb #NegociosHispanos" },
+  { tipo: 'reel', fecha: '2026-12-18', lang: 'es', titulo: '¿Ya tienes página? Te la revisamos gratis', dur: '27 s', archivo: 'reel-10-auditoria-gratis.mp4', poster: 'reel-10-auditoria-gratis.jpg',
+    texto: "📊 ¿Ya tienes página web pero no te trae clientes? Te la revisamos GRATIS: velocidad, celular, cómo apareces en Google y si tu WhatsApp y formularios funcionan. Informe en menos de 24 horas, sin compromiso.\n👉 Escríbenos por DM o al WhatsApp +1 (239) 823-1738\ndgpglobalgroup.com\n\n#AuditoriaWeb #SEO #MarketingDigital #PaginaWeb #NegociosHispanos" },
   // Plan de publicaciones (carrusel: lámina 1 en español, lámina 2 en inglés). La fecha es la del calendario sugerido.
   { tipo: 'carrusel', plan: 'Plan oct–nov 2026', fecha: '2026-10-26', lang: 'es', titulo: "Tu página web desde $280", archivo: 'carrusel-01-planes-web-es.jpg', archivoEn: 'carrusel-01-planes-web-en.jpg',
     texto: "🌐 Tu página web profesional desde $280, pago único.\nBásico, Estándar o Premium: en español e inglés, adaptada al celular y lista para que tus clientes te escriban por WhatsApp.\n👉 Mira los planes: https://dgpglobalgroup.com/diseno-web/\n\n🇺🇸 Your professional website from $280, one-time payment. Bilingual, mobile-ready and built to get you WhatsApp messages.\n👉 https://dgpglobalgroup.com/en/web-design/\n\n#DiseñoWeb #PaginaWeb #NegociosLatinos #Florida #SmallBusiness" },
@@ -7264,7 +7290,7 @@ function apLinea() {
 }
 function apAbrir() {
   const a = (_ap && _ap !== 'cargando') ? _ap : {};
-  const elegibles = CONTENIDO.filter(c => ['carrusel', 'post', 'anuncio', 'historia', 'video'].includes(c.tipo));
+  const elegibles = CONTENIDO.filter(c => ['carrusel', 'post', 'anuncio', 'historia', 'video', 'reel'].includes(c.tipo));
   const plan = CONTENIDO.filter(c => c.plan);
   const nombrePlan = plan[0]?.plan || '';
   const hechos = new Map((a.historial || []).map(x => [x.archivo, x]));
@@ -7272,7 +7298,7 @@ function apAbrir() {
   // Por defecto: publicaciones y anuncios en español, sin la promo de Venezuela
   const usaPlan = !a.cola || !plan.some(c => enCola.has(c.archivo));
   const marcado = c => usaPlan ? !!c.plan : enCola.has(c.archivo);
-  const tipoN = { carrusel: 'Carrusel ES + EN', post: 'Post 1:1', anuncio: 'Anuncio 4:5', historia: 'Historia', video: 'Video / reel' };
+  const tipoN = { carrusel: 'Carrusel ES + EN', post: 'Post 1:1', anuncio: 'Anuncio 4:5', historia: 'Historia', video: 'Video / reel', reel: 'Reel por negocio' };
   ptModal('Publicación automática', 'El bot publica por ti en Facebook e Instagram', `<div class="rd-form">
     <label class="rd-chk"><input type="checkbox" id="ap-activo" ${a.activo !== false ? 'checked' : ''}> Activar publicación automática</label>
     <label class="rd-lbl">Cada cuánto</label>
@@ -7285,7 +7311,7 @@ function apAbrir() {
     </div>
     ${nombrePlan ? `<div class="ap-banner"><div style="flex:1"><b>${esc(nombrePlan)}</b> · ${plan.length} carruseles en español e inglés, uno para cada fecha.</div><button class="ll-mini" type="button" onclick="document.querySelectorAll('.ap-lista input').forEach(i => i.checked = !!CONTENIDO[Number(i.value)].plan)">Usar este plan</button></div>` : ''}
     <label class="rd-lbl">Diseños que se publican (en este orden, sin repetirse)</label>
-    <div class="ap-lista">${elegibles.map(c => `<label class="ap-item"><input type="checkbox" value="${c.i}" ${marcado(c) ? 'checked' : ''}><img src="${c.tipo === 'video' ? c.posterUrl : c.url}" alt="" loading="lazy"><span><b>${esc(c.titulo)}</b><small>${tipoN[c.tipo]}${c.tipo === 'carrusel' ? '' : ' · ' + (c.lang === 'es' ? 'Español' : 'English')}</small></span>${hechos.has(c.archivo) ? `<span class="ap-ok">✓ ${esc(hechos.get(c.archivo).fecha.slice(5).split('-').reverse().join('/'))}</span>` : ''}</label>`).join('')}</div>
+    <div class="ap-lista">${elegibles.map(c => `<label class="ap-item"><input type="checkbox" value="${c.i}" ${marcado(c) ? 'checked' : ''}><img src="${_cdEsVideo(c) ? c.posterUrl : c.url}" alt="" loading="lazy"><span><b>${esc(c.titulo)}</b><small>${tipoN[c.tipo]}${c.tipo === 'carrusel' ? '' : ' · ' + (c.lang === 'es' ? 'Español' : 'English')}</small></span>${hechos.has(c.archivo) ? `<span class="ap-ok">✓ ${esc(hechos.get(c.archivo).fecha.slice(5).split('-').reverse().join('/'))}</span>` : ''}</label>`).join('')}</div>
     <div class="ll-sub">Usa el texto de cada diseño (español e inglés). No se repite: cuando se publica el último, te llega un aviso a Telegram para cargar el contenido del próximo mes. También te avisa cada vez que publica.</div>
     <button class="ll-btn" style="background:var(--blue)" onclick="apGuardar()">Guardar</button>
   </div>`);
@@ -7296,7 +7322,7 @@ async function apGuardar() {
   if (activo && !sel.length) return toast('Elige al menos un diseño', 'err');
   const fb = document.getElementById('ap-fb').checked, ig = document.getElementById('ap-ig').checked;
   if (activo && !fb && !ig) return toast('Elige Facebook, Instagram o ambos', 'err');
-  const forma = c => c.tipo === 'carrusel' ? 'carrusel' : c.tipo === 'historia' ? 'historia' : c.tipo === 'video' ? 'reel' : 'feed';
+  const forma = c => c.tipo === 'carrusel' ? 'carrusel' : c.tipo === 'historia' ? 'historia' : _cdEsVideo(c) ? 'reel' : 'feed';
   const abs = u => new URL(u, location.href).href;
   const cola = sel.map(c => ({ archivo: c.archivo, titulo: c.titulo, url: abs(c.url), ...(c.urlEn ? { urls: [abs(c.url), abs(c.urlEn)] } : {}), texto: c.texto || '', formato: forma(c) }));
   const previo = (_ap && _ap !== 'cargando') ? _ap : {};
@@ -7315,14 +7341,14 @@ async function apGuardar() {
 function rdBoton(c) {
   return _rd.estado && _rd.estado.conectado ? `<button class="cd-pub" onclick="rdAbrir(${c.i})">${_rdIco.pub} Publicar en redes</button>` : '';
 }
-function _rdFormato(c) { return c.tipo === 'carrusel' ? 'carrusel' : c.tipo === 'historia' ? 'historia' : c.tipo === 'video' ? 'reel' : 'feed'; }
+function _rdFormato(c) { return c.tipo === 'carrusel' ? 'carrusel' : c.tipo === 'historia' ? 'historia' : _cdEsVideo(c) ? 'reel' : 'feed'; }
 function rdAbrir(i) {
   const c = CONTENIDO[i], e = _rd.estado || {}, f = _rdFormato(c);
   const nombre = { feed: 'Publicación', historia: 'Historia', reel: 'Reel (video)', carrusel: 'Carrusel ES + EN' }[f];
   ptModal('Publicar en redes', `${c.titulo} · ${nombre}`, `
     <div class="rd-form">
       <div style="display:flex;gap:12px;align-items:flex-start">
-        <div class="rd-prev">${c.tipo === 'video' ? `<img src="${c.posterUrl}" alt="">` : `<img src="${c.url}" alt="">`}${c.urlEn ? `<img src="${c.urlEn}" alt="" style="border-top:2px solid #fff">` : ''}</div>
+        <div class="rd-prev">${_cdEsVideo(c) ? `<img src="${c.posterUrl}" alt="">` : `<img src="${c.url}" alt="">`}${c.urlEn ? `<img src="${c.urlEn}" alt="" style="border-top:2px solid #fff">` : ''}</div>
         <div style="flex:1;display:flex;flex-direction:column;gap:8px">
           <label class="rd-chk"><input type="checkbox" id="rd-fb" checked> ${_rdIco.fb} Facebook · ${esc(e.pagina || '')}</label>
           <label class="rd-chk"><input type="checkbox" id="rd-ig" ${e.ig ? 'checked' : 'disabled'}> ${_rdIco.ig} Instagram${e.ig ? ' · @' + esc(e.ig) : ' (no vinculado)'}</label>
@@ -7946,13 +7972,13 @@ function renderContenido() {
   const icCp = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
   const card = c => { const T = CD_TIPOS[c.tipo]; return `
     <div class="cd-card">
-      <div class="cd-prev" style="aspect-ratio:${T.ratio}">${c.tipo === 'video'
+      <div class="cd-prev" style="aspect-ratio:${T.ratio}">${_cdEsVideo(c)
         ? `<video src="${c.url}" poster="${c.posterUrl}" controls playsinline muted preload="none"></video>`
         : c.urlEn ? `<div class="cd-carr"><img src="${c.url}" alt="${esc(c.titulo)}" loading="lazy"><img src="${c.urlEn}" alt="" loading="lazy"></div><span class="cd-carr-n">1/2 · ES → EN</span>`
         : `<img src="${c.url}" alt="${esc(c.titulo)}" loading="lazy">`}</div>
       <div class="cd-info">
         <div class="cd-t">${esc(c.titulo)}</div>
-        <div class="cd-tags"><span class="cd-tag ${c.tipo === 'video' ? 'v' : ''}">${esc(T.fmt)}${c.dur ? ' · ' + c.dur : ''}</span><span class="cd-tag">${c.lang === 'es' ? 'Español' : 'English'}</span></div>
+        <div class="cd-tags"><span class="cd-tag ${_cdEsVideo(c) ? 'v' : ''}">${esc(T.fmt)}${c.dur ? ' · ' + c.dur : ''}</span><span class="cd-tag">${c.lang === 'es' ? 'Español' : 'English'}</span></div>
         ${c.tipo === 'carrusel' ? apEstado(c) : ''}
         <div class="cd-acts">
           ${c.urlEn ? `<a class="cd-dl" href="${c.url}" download="${c.archivo}">${icDl} ES</a><a class="cd-dl" href="${c.urlEn}" download="${c.archivoEn}">${icDl} EN</a>` : `<a class="cd-dl" href="${c.url}" download="${c.archivo}">${icDl} Descargar</a>`}
